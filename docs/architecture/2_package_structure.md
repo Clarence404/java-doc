@@ -141,7 +141,7 @@ RuoYi-Vue/
 - **common 要瘦**：只放与业务无关、所有模块都要用的东西。「两个模块都用到」不是放进 common 的理由，否则它会变成谁都依赖、谁都不敢改的大杂烩
 - 模块不是越多越好，小服务拆成 api + server + start 三个往往就够
 
-父 POM、`dependencyManagement` 和 `-pl -am` 的用法见 [构建工具 · 多模块项目](/engineering/1_build_tools#六、多模块项目)。
+父 POM、`dependencyManagement` 和 `-pl -am` 的用法见 [构建工具 · 多模块项目](/engineering/1_build_tools#五、多模块项目)。
 
 ---
 
@@ -278,7 +278,7 @@ void verifyModules() {
 }
 ```
 
-依赖坐标、`FreezingArchRule` 渐进治理等细节见 [代码质量 · ArchUnit](/engineering/3_code_quality#五、archunit-把架构约定写成测试)，模块化单体的取舍见 [服务拆分 · 模块化单体](/microservices/2_service_split#_2、模块化单体)。
+依赖坐标、`FreezingArchRule` 渐进治理等细节见 [ArchUnit、JaCoCo 与 Sonar 质量门禁 · ArchUnit](/engineering/3_code_quality_gate#一、archunit-把架构约定写成测试)，模块化单体的取舍见 [服务拆分 · 模块化单体](/microservices/2_service_split#_2、模块化单体)。
 
 ---
 

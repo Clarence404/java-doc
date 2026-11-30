@@ -23,7 +23,7 @@ DevOps 把开发和运维放进同一条交付链路，用版本控制、自动�
 1. [Git 工作流](./1_git_workflow)：主干开发与 GitHub Flow、分支保护规则集、Conventional Commits、提交钩子
 2. [Code Review](./2_code_review)：PR 模板与评审清单（全站唯一版本）、评审礼仪与时效
 3. [开发规范](./3_dev_standards)：命名、异常、日志、代码坏味道示例
-4. [CI/CD](./4_ci_cd)：流水线结构、质量门禁、缓存与并发、部署触发
+4. [CI/CD](./4_ci_cd)：流水线结构、质量门禁、缓存与并发、部署触发；用 Jenkins 或 GitLab 的团队接着读 [Jenkins 与 GitLab CI](./4_ci_cd_jenkins_gitlab)
 5. [制品与版本管理](./5_artifact_version)：版本号、制品仓库、镜像标签与按 digest 部署、签名与来源证明
 6. [环境管理](./6_env_management)：多环境划分与配置注入、Feature Flag、环境数据
 7. [发布策略](./7_release_strategy)：滚动、蓝绿、金丝雀与回滚

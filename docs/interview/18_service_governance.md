@@ -254,7 +254,7 @@ description: Nacos、网关、OpenFeign、Sentinel、Seata、Stream、链路追�
 - 滑动窗口：默认把 1 秒分成 2 个 500ms 的小格，环形数组循环复用，统计时把窗口内的格子加起来
 - 为什么用滑动窗口：避免固定窗口在两个窗口交界处瞬间放进两倍流量
 
-→ 详见 [Spring Cloud Alibaba · Slot 链：规则是怎么生效的](/service-governance/6_alibaba#_6、slot-链-规则是怎么生效的)、[限流与过载保护](/high-avail/7_rate_limiting#八、sentinel-限流)
+→ 详见 [Sentinel · Slot 链：规则是怎么生效的](/service-governance/6_alibaba_sentinel#六、slot-链-规则是怎么生效的)、[限流与过载保护](/high-avail/7_rate_limiting#八、sentinel-限流)
 
 ### Q20：Sentinel 有哪些流控效果和熔断策略？规则如何持久化？
 
@@ -263,7 +263,7 @@ description: Nacos、网关、OpenFeign、Sentinel、Seata、Stream、链路追�
 - 熔断状态：关闭（正常）→ 打开（直接拒绝）→ 半开（放少量请求试探，好了就恢复）
 - 规则默认只在内存里，重启就丢，生产要持久化到 Nacos；持久化后控制台改的规则为什么还会丢，完整答案见 [高可用面试题解答](/interview/25_high_avail) Q32
 
-→ 详见 [Spring Cloud Alibaba](/service-governance/6_alibaba#_5、规则持久化-nacos-数据源)
+→ 详见 [Sentinel](/service-governance/6_alibaba_sentinel#五、规则持久化-nacos-数据源)
 
 ### Q21：Framework 7 的 `@Retryable` / `@ConcurrencyLimit` 与 Resilience4j、Sentinel 如何分工？
 

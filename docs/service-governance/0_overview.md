@@ -23,7 +23,7 @@
 3. [服务调用](./3_communication)：HTTP Service Clients 与 OpenFeign、gRPC、Dubbo 3 的选型与接入
 4. [配置中心](./4_config_center)：`spring.config.import` 接入 Nacos Config、gRPC 推送刷新链路、`@RefreshScope` 与属性重绑定
 5. [流量治理](./5_traffic_governance)：Spring Cloud LoadBalancer、灰度路由与标记透传、Resilience4j 与 Framework 7 内置容错
-6. [Spring Cloud Alibaba](./6_alibaba)：版本对齐、Sentinel 规则与持久化、Seata AT 模式
+6. [Spring Cloud Alibaba](./6_alibaba)：版本对齐、Nacos 部署要点、Seata AT 模式；流控熔断见 [Sentinel](./6_alibaba_sentinel)：资源与规则、OpenFeign 集成、Nacos 规则持久化
 7. [Spring Cloud Stream](./7_stream)：Binder 抽象、函数式模型、消费组与分区、重试与死信
 
 **Dubbo 与服务网格**：不用 Spring Cloud，或与它组合使用

@@ -322,7 +322,7 @@ public class SignatureVerifyFilter extends OncePerRequestFilter {
 | Key 类型 | 服务端需要原文吗 | 存储方式 |
 |----------|------------------|----------|
 | Bearer API Key（请求里直接带 Key） | 不需要，只需比对 | 只存 SHA-256 摘要；Key 本身是 32 字节以上的随机数，熵足够高，快速哈希即可，不必用 bcrypt |
-| HMAC Secret（用来签名） | 需要，服务端要用原文重算签名 | 加密后存储：用 KMS 的数据密钥做字段加密，或直接放 Vault，见 [数据安全](./7_data_security) |
+| HMAC Secret（用来签名） | 需要，服务端要用原文重算签名 | 加密后存储：用 KMS 的数据密钥做字段加密，或直接放 Vault，见 [加密算法与密钥管理](./7_data_security_crypto) |
 
 ```sql
 CREATE TABLE api_credential (
@@ -645,7 +645,7 @@ Spring Security 默认会写出以下响应头，一般不需要改：
 ## 八、运维端点与传输层
 
 - **Actuator**：生产只通过 Web 暴露 `health`（必要时加 `info`、`prometheus`），其他端点走独立管理端口并限制来源；`env`、`configprops` 的值从 Spring Boot 3.0 起默认就以 `******` 显示（`show-values: never`），不要为了排查问题改成 `always`。完整配置见 [Actuator 监控](/spring-boot/11_actuator)
-- **日志脱敏**：请求日志里不打印密码、Token、Secret、完整手机号和证件号，规则与实现统一见 [数据安全](./7_data_security)
+- **日志脱敏**：请求日志里不打印密码、Token、Secret、完整手机号和证件号，规则与实现统一见 [字段级加密与数据脱敏](./7_data_security_masking)
 - **API 资产**：所有对外接口登记在网关和接口文档里，老版本有明确的下线时间，测试环境不对公网开放
 - **TLS**：全程 HTTPS，通常在网关 / Ingress 终止 TLS，服务间按需启用 mTLS。协议版本、证书链与 Spring Boot 的 SSL Bundle 配置统一见 [HTTPS 与 TLS](/protocols/3_https_tls)
 

@@ -287,7 +287,7 @@ spec:
 - 生产密钥只由密钥系统和应用读取，人员默认无读取权限，紧急查看要审批并留审计
 - 密钥定期轮换，应用要支持不停机切换（双账号或动态凭证）
 
-密钥生命周期、Vault 动态凭证与轮换细节见 [数据安全](/security/7_data_security)，Helm 场景下的用法见 [Helm](/cloud-native/8_helm)。
+密钥生命周期、Vault 动态凭证与轮换细节见 [加密算法与密钥管理](/security/7_data_security_crypto)，Helm 场景下的用法见 [Helm](/cloud-native/8_helm)。
 
 ---
 
@@ -471,7 +471,7 @@ echo "测试库同步完成"
 - `--defaults-extra-file` 必须是第一个参数，凭证不出现在命令行和进程列表里
 - `--single-transaction` 对 InnoDB 做一致性快照导出，不锁表；`--quick` 逐行输出，避免大表撑爆内存
 - `pipefail` 保证管道中任一环节失败脚本即失败；导入中途失败时测试库可能只导入了一半，建议先导入临时库，校验后再切换
-- `desensitize.py` 从标准输入读、向标准输出写，对手机号、姓名、证件号、邮箱做替换或哈希；脱敏规则见 [数据安全](/security/7_data_security)
+- `desensitize.py` 从标准输入读、向标准输出写，对手机号、姓名、证件号、邮箱做替换或哈希；脱敏规则见 [字段级加密与数据脱敏](/security/7_data_security_masking)
 - 用生产只读账号，且从只读副本导出，避免影响主库
 
 ### 2、中间件隔离规则

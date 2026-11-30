@@ -393,7 +393,7 @@ private OrderService orderService;
 - **泛化调用**（`GenericService`）：不依赖接口 jar，按接口名、方法名和参数直接调用，网关、测试平台常用
 - **隐式参数**（`RpcContext` attachment）：跨服务透传租户 ID、灰度标记等上下文，见上一节的过滤器
 - **可观测性**：Dubbo 3.2 起基于 Micrometer 提供指标与链路追踪集成（`dubbo-spring-boot-observability-starter` 等），可对接 OpenTelemetry / Zipkin，追踪体系见 [链路追踪](/observability/3_tracing)
-- **限流熔断**：通常与 Sentinel 组合，见 [Spring Cloud Alibaba](/service-governance/6_alibaba)；分布式事务用 Seata，见 [分布式事务](/distributed/5_transaction)
+- **限流熔断**：通常与 Sentinel 组合，见 [Sentinel](/service-governance/6_alibaba_sentinel)；分布式事务用 Seata，见 [分布式事务](/distributed/5_transaction)
 
 ---
 

@@ -94,7 +94,7 @@ DROP PROCEDURE IF EXISTS batch_expire_orders;
 
 ## 三、账号与安全
 
-SQL 注入的防护靠应用层参数绑定（`PreparedStatement`、MyBatis 的 `#{}`），见 [常见漏洞与防护](/security/8_vulnerabilities)；敏感字段加密与脱敏见 [数据安全](/security/7_data_security)。本节只讲 MySQL 服务端自己的配置。
+SQL 注入的防护靠应用层参数绑定（`PreparedStatement`、MyBatis 的 `#{}`），见 [常见漏洞与防护](/security/8_vulnerabilities)；敏感字段加密与脱敏见 [字段级加密与数据脱敏](/security/7_data_security_masking)。本节只讲 MySQL 服务端自己的配置。
 
 ### 1、认证插件
 

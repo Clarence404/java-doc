@@ -229,7 +229,7 @@ ansible-playbook -i inventory.ini deploy-app.yml --ask-vault-pass
 ansible-playbook -i inventory.ini deploy-app.yml --vault-password-file /run/secrets/vault_pass
 ```
 
-Vault 解决的是「密钥能安全地放进仓库」，密钥轮换与集中管理的更完整做法见 [数据安全](/security/7_data_security)。
+Vault 解决的是「密钥能安全地放进仓库」，密钥轮换与集中管理的更完整做法见 [加密算法与密钥管理](/security/7_data_security_crypto)。
 
 ---
 

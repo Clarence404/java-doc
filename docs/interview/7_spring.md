@@ -602,7 +602,7 @@ Mono.fromCallable(() -> legacyClient.fetch(id)).subscribeOn(Schedulers.boundedEl
 
 **常见坑**：Sa-Token 的注解靠 `SaInterceptor` 解析，没注册这个拦截器，`@SaCheckLogin` 等注解全都不生效。
 
-→ 详见 [安全框架对比](/spring/10_auth_framework#六、选型建议)
+→ 详见 [安全框架对比](/spring/10_auth_framework#四、选型建议)
 
 ### Q44：Keycloak 接入 OIDC 时如何实现单点登出？登录应用里为什么拿不到角色？
 

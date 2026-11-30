@@ -278,7 +278,7 @@ description: JWT、防撞库与 MFA、OAuth2 / OIDC / SSO、权限模型、接�
 - 平滑升级：用户下次登录成功时自动用新算法重新哈希
 - 参数按单次校验 200～500ms 压测确定，登录接口配限流和失败锁定
 
-→ 详见 [数据安全](/security/7_data_security#密码哈希)
+→ 详见 [加密算法与密钥管理](/security/7_data_security_crypto#密码哈希)
 
 ### Q20：敏感字段怎么加密？什么是信封加密？
 
@@ -292,7 +292,7 @@ description: JWT、防撞库与 MFA、OAuth2 / OIDC / SSO、权限模型、接�
 
 **常见坑**：密钥写在配置文件或代码里，等于没加密。
 
-→ 详见 [数据安全](/security/7_data_security#信封加密)
+→ 详见 [加密算法与密钥管理](/security/7_data_security_crypto#信封加密)
 
 ### Q21：数据脱敏怎么做？日志里要注意什么？
 
@@ -304,7 +304,7 @@ description: JWT、防撞库与 MFA、OAuth2 / OIDC / SSO、权限模型、接�
 - 兜底遮盖：Logback 按正则把手机号、证件号遮住
 - 请求日志过滤掉 `Authorization`、`Cookie`、签名头
 
-→ 详见 [数据安全](/security/7_data_security#六、数据脱敏)
+→ 详见 [字段级加密与数据脱敏](/security/7_data_security_masking#二、数据脱敏)
 
 ## 五、漏洞与零信任
 

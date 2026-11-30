@@ -223,7 +223,7 @@ try (ExcelReader reader = ExcelUtil.getReader(FileUtil.file("data.xlsx"))) {
 
 ### 3、需要避开的用法
 
-- **不要用 MD5 / SHA-256 存储密码**：`SecureUtil.md5(password)` 这类快速哈希可以被 GPU 每秒尝试数十亿次，彩虹表也能直接反查。密码必须用带盐、可调成本的慢哈希（BCrypt、Argon2，Spring Security 的 `PasswordEncoder`），见 [数据安全](/security/7_data_security#密码哈希)。MD5 / SHA 只用于文件校验、缓存键等非安全场景
+- **不要用 MD5 / SHA-256 存储密码**：`SecureUtil.md5(password)` 这类快速哈希可以被 GPU 每秒尝试数十亿次，彩虹表也能直接反查。密码必须用带盐、可调成本的慢哈希（BCrypt、Argon2，Spring Security 的 `PasswordEncoder`），见 [加密算法与密钥管理](/security/7_data_security_crypto#密码哈希)。MD5 / SHA 只用于文件校验、缓存键等非安全场景
 - **日期处理用 `java.time`，不用 `DateUtil`**：`DateUtil` 基于 `java.util.Date`，可变且时区语义模糊。新代码统一用 `LocalDate` / `LocalDateTime` / `Instant` / `ZonedDateTime` 与 `DateTimeFormatter`，见 [日期与时间](./17_topic_time)
 
 ```java

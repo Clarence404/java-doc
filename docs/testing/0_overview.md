@@ -125,7 +125,7 @@ Surefire 与 Failsafe 的分工及配置见 [构建工具](/engineering/1_build_
 
 ## 六、关联模块
 
-几类相关内容各有主文档，这里只链接：Spring 的切片测试、`@MockitoBean`、`@ServiceConnection` 在 [Spring Boot 测试](/spring-boot/10_testing)；JMH 微基准在 [基准测试（JMH）](/high-perf/4_benchmark)；覆盖率门禁的阈值与 Sonar 配置在 [代码质量](/engineering/3_code_quality)；流水线怎么编排在 [CI/CD](/devops/4_ci_cd)。
+几类相关内容各有主文档，这里只链接：Spring 的切片测试、`@MockitoBean`、`@ServiceConnection` 在 [Spring Boot 测试](/spring-boot/10_testing)；JMH 微基准在 [基准测试（JMH）](/high-perf/4_benchmark)；覆盖率门禁的阈值与 Sonar 配置在 [ArchUnit、JaCoCo 与 Sonar 质量门禁](/engineering/3_code_quality_gate)；流水线怎么编排在 [CI/CD](/devops/4_ci_cd)。
 
 版本要点：JUnit 6 以 Java 17 为基线，Platform / Jupiter / Vintage 版本号统一，包名仍是 `org.junit.jupiter.*`，Spring Framework 7 以 JUnit 6 为最低要求；Testcontainers 2.0 的 artifact 统一加 `testcontainers-` 前缀，移除 JUnit 4 支持；JaCoCo 0.8.14 起支持 Java 25；PIT 配合 `pitest-junit5-plugin` 在 JUnit 6 下可用；Spring Cloud Contract 已于 2026 年 7 月移交社区以 Stubborn Contract 继续维护，Spring Cloud 2025.1.3 起不再收录，新项目优先 Pact 或规划迁移到 Stubborn（见 [Spring Cloud Contract](./10_spring_cloud_contract)）。
 
@@ -136,7 +136,7 @@ Spring Boot 项目里，JUnit、AssertJ、Mockito、Testcontainers 的版本都�
 - Spring 测试支持（切片测试、`MockMvcTester`、`@MockitoBean`、`@ServiceConnection`、上下文缓存）→ [Spring Boot 测试](/spring-boot/10_testing)
 - 微基准测试 → [基准测试（JMH）](/high-perf/4_benchmark)；性能分析方法论 → [性能分析方法论](/high-perf/2_methodology)；容量规划与全链路压测 → [容量评估与规划](/high-con/8_capacity_planning)
 - 故障注入与混沌实验 → [混沌工程](/high-avail/10_chaos_engineering)
-- 覆盖率门禁、JaCoCo、Sonar、ArchUnit → [代码质量](/engineering/3_code_quality)
+- 覆盖率门禁、JaCoCo、Sonar、ArchUnit → [ArchUnit、JaCoCo 与 Sonar 质量门禁](/engineering/3_code_quality_gate)
 - Surefire / Failsafe 与 Maven 生命周期 → [构建工具](/engineering/1_build_tools)
 - 流水线中的测试阶段与质量门禁 → [CI/CD](/devops/4_ci_cd)；评审时怎么看测试 → [Code Review](/devops/2_code_review)
 - 测试数据构建器的模式基础 → [建造者模式](/patterns/4_creational_builder)

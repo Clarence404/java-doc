@@ -236,7 +236,7 @@ public class UserClientFallback implements UserFeignClient {
 }
 ```
 
-需要区分「熔断拒绝」与「下游报错」时用 `fallbackFactory` 拿到异常原因，Sentinel 下的写法见 [Spring Cloud Alibaba](./6_alibaba)。
+需要区分「熔断拒绝」与「下游报错」时用 `fallbackFactory` 拿到异常原因，Sentinel 下的写法见 [Sentinel](./6_alibaba_sentinel)。
 
 ### 3、超时与压缩
 

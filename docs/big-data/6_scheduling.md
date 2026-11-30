@@ -155,7 +155,7 @@ Master 或 Worker 宕机时，注册中心感知节点下线，其上的工作�
 | 通用 | Shell、Python、Java、HTTP、gRPC | 调脚本、调接口、执行打包好的 Java 程序 |
 | SQL | SQL、存储过程 | 在 Hive / Spark Thrift / MySQL / Doris / StarRocks 等数据源上执行 SQL |
 | 计算引擎 | Spark、Flink、MapReduce、Hive CLI、EMR / 云 Serverless Spark | 提交批处理作业，Flink 节点适合提交批作业或一次性启动流作业 |
-| 数据同步 | DataX、SeaTunnel、ChunJun、Sqoop | ODS 层抽取，见 [数据集成](./5_data_integration) |
+| 数据同步 | DataX、SeaTunnel、ChunJun、Sqoop | ODS 层抽取，见 [数据集成工具：DataX、SeaTunnel 与 CDC](./5_data_integration_tools) |
 | 逻辑控制 | 依赖（Dependent）、条件（Conditions）、分支（Switch）、子工作流（Sub Workflow） | 跨工作流依赖、按上游结果走不同分支、复用公共流程 |
 | 容器 / 机器学习 | Kubernetes、Jupyter、MLflow、SageMaker 等 | 在集群中运行一次性容器、训练任务 |
 

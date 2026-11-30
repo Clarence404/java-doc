@@ -194,7 +194,7 @@ description: 自动配置与 Starter、启动流程、配置管理、Web 与数�
 
 **常见坑**：主键用 `IDENTITY` 自增时，Hibernate 无法批量插入，批量写用 `JdbcClient` 或换 ID 生成方式。
 
-→ 详见 [数据访问](/spring-boot/3_data_access#_4、常见问题)
+→ 详见 [Spring Data JPA](/spring-boot/3_data_jpa#四、常见问题)
 
 ### Q16：Boot 如何选择事务管理器？dynamic-datasource 在外层事务中 `@DS` 为什么失效？
 

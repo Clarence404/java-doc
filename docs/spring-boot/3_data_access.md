@@ -1,12 +1,12 @@
 ---
-description: 持久化选型、JdbcClient、JPA 实体与 Repository、MyBatis-Plus、事务、多数据源、分页
+description: 持久化选型、数据源与 JdbcClient、事务装配、多数据源与 dynamic-datasource、分页对比
 ---
 
 # 数据访问
 
 > 前置阅读：[事务管理](/spring/4_transaction)、[MySQL 基础](/database/1_mysql/0_basics)
 
-Spring Boot 的数据访问可选 JdbcClient、JPA 或 MyBatis-Plus。本篇讲场景选型、JPA 实体与 Repository、多数据源、事务与分页，基线为 Spring Boot 4。
+Spring Boot 的数据访问可选 JdbcClient、JPA 或 MyBatis-Plus。本篇讲场景选型、数据源与 JdbcClient、事务装配、多数据源与分页，基线为 Spring Boot 4。
 
 ---
 
@@ -21,6 +21,8 @@ Spring Boot 的数据访问可选 JdbcClient、JPA 或 MyBatis-Plus。本篇讲�
 | MyBatis-Plus | MyBatis 增强，内置单表 CRUD 与条件构造器 | 国内项目主流，单表操作多、复杂查询仍写 XML |
 
 一个项目里可以组合使用，例如 JPA 负责写模型、`JdbcClient` 负责报表查询，它们共用同一个数据源和事务管理器。ORM 框架本身的原理与对比见 [ORM 框架](/database/4_practice/3_orm_framework)。
+
+JPA 与 MyBatis-Plus 的接入分别见 [Spring Data JPA](./3_data_jpa)、[MyBatis-Plus](./3_data_mybatis_plus)。
 
 ---
 
@@ -71,337 +73,7 @@ public class OrderQueryDao {
 
 ---
 
-## 三、Spring Data JPA
-
-```xml
-<dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter-data-jpa</artifactId>
-</dependency>
-```
-
-### 1、实体类
-
-```java
-@Entity
-@Table(name = "orders")
-@Getter
-@Setter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)   // JPA 需要无参构造，但不对外暴露
-@EntityListeners(AuditingEntityListener.class)
-public class Order {
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-
-    @Column(nullable = false, length = 50, unique = true)
-    private String orderNo;
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "customer_id")
-    private Customer customer;                     // 同包下的另一个实体
-
-    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<OrderItem> items = new ArrayList<>();
-
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
-    private OrderStatus status;
-
-    @Column(precision = 12, scale = 2)
-    private BigDecimal totalAmount;
-
-    @CreatedBy
-    private String createdBy;
-
-    @CreatedDate
-    private LocalDateTime createdAt;
-
-    @LastModifiedDate
-    private LocalDateTime updatedAt;
-
-    public Order(String orderNo, Customer customer) {
-        this.orderNo = orderNo;
-        this.customer = customer;
-        this.status = OrderStatus.PENDING;
-    }
-
-    // 双向关联由一方统一维护，避免两边不一致
-    public void addItem(OrderItem item) {
-        items.add(item);
-        item.setOrder(this);
-    }
-
-    // 基于 id 的 equals：新建实体 id 为 null 时只与自身相等
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof Order other)) return false;
-        return id != null && id.equals(other.getId());
-    }
-
-    // 固定值：保证实体持久化前后（id 从 null 变为有值）hashCode 不变
-    @Override
-    public int hashCode() {
-        return getClass().hashCode();
-    }
-}
-```
-
-**JPA 实体不要用 `@Data`**：
-
-| `@Data` 生成的方法 | 问题 |
-|-------------------|------|
-| `toString()` | 访问懒加载关联，事务外触发 `LazyInitializationException`；双向关联互相调用导致 `StackOverflowError` |
-| `equals()` / `hashCode()` | 基于全部字段：遍历集合触发额外查询；实体放入 `HashSet` 后字段变化就再也找不到 |
-| 全部 setter | `id`、审计字段也能被随意修改，破坏封装 |
-
-用 `@Getter` / `@Setter` + 手写基于 id 的 `equals`，需要 `toString` 时只包含基本字段。
-
-```yaml
-spring:
-  jpa:
-    open-in-view: false          # 默认 true 会在整个请求期间占用连接，并掩盖懒加载问题
-    hibernate:
-      ddl-auto: validate         # 生产只校验；表结构变更交给 Flyway
-    properties:
-      hibernate:
-        jdbc:
-          batch_size: 50
-        order_inserts: true
-```
-
-方言（dialect）由 Hibernate 6+ 根据数据库元数据自动识别，**不要再手动配置 `hibernate.dialect`**，显式指定反而会收到废弃告警。
-
-### 2、Repository
-
-```java
-public interface OrderRepository extends JpaRepository<Order, Long> {
-
-    // 方法名派生查询
-    Optional<Order> findByOrderNo(String orderNo);
-    boolean existsByOrderNo(String orderNo);
-    long countByStatus(OrderStatus status);
-    List<Order> findByStatusAndCreatedAtBetween(OrderStatus status,
-                                                LocalDateTime start,
-                                                LocalDateTime end);
-
-    // 分页 + 排序
-    Page<Order> findByStatus(OrderStatus status, Pageable pageable);
-
-    // 一次查出订单与明细，避免 N+1
-    @EntityGraph(attributePaths = "items")
-    Optional<Order> findWithItemsById(Long id);
-
-    // JPQL
-    @Query("SELECT o FROM Order o WHERE o.customer.id = :customerId AND o.status = :status")
-    List<Order> findByCustomerAndStatus(@Param("customerId") Long customerId,
-                                        @Param("status") OrderStatus status);
-
-    // 批量更新：绕过持久化上下文，执行后清空一级缓存，避免读到旧对象
-    @Modifying(clearAutomatically = true)
-    @Query("UPDATE Order o SET o.status = :status WHERE o.id = :id")
-    int updateStatus(@Param("id") Long id, @Param("status") OrderStatus status);
-}
-```
-
-```java
-@Service
-@RequiredArgsConstructor
-public class OrderQueryService {
-
-    private final OrderRepository orderRepository;
-
-    @Transactional(readOnly = true)
-    public Page<OrderVO> list(OrderStatus status, int page, int size) {
-        // PageRequest 页码从 0 开始，前端传 1 开始时要减 1
-        Pageable pageable = PageRequest.of(page - 1, size, Sort.by("createdAt").descending());
-        return orderRepository.findByStatus(status, pageable).map(OrderVO::from);
-    }
-}
-```
-
-`@Modifying` 方法必须在事务中执行，事务边界放在 Service 层，不要在 Repository 上随手加 `@Transactional`。
-
-### 3、审计
-
-```java
-@Configuration
-@EnableJpaAuditing                     // 不开启时 @CreatedDate 等注解不生效
-public class JpaAuditingConfig {
-
-    @Bean
-    public AuditorAware<String> auditorAware() {
-        return () -> Optional.ofNullable(SecurityContextHolder.getContext().getAuthentication())
-            .filter(auth -> auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken))
-            .map(Authentication::getName);
-    }
-}
-```
-
-### 4、常见问题
-
-| 问题 | 原因 | 处理 |
-|------|------|------|
-| `LazyInitializationException` | 事务结束后访问懒加载关联 | 在事务内用 fetch join / `@EntityGraph` 取齐数据，或直接查询 DTO 投影；不要靠开启 `open-in-view` 掩盖 |
-| N+1 查询 | 遍历列表时逐个触发懒加载 | `@EntityGraph`、`JOIN FETCH`、`hibernate.default_batch_fetch_size` |
-| 批量插入很慢 | `IDENTITY` 主键让 Hibernate 无法批量插入 | 大批量写入改用 `JdbcClient` / `JdbcTemplate.batchUpdate`，或使用序列 / 雪花 ID |
-| `save()` 多发了一条查询 | 实体 id 已有值时 `save()` 走 `merge`，先查后更 | 新建实体不要手动设 id，或实现 `Persistable#isNew` |
-| 只读查询也有脏检查开销 | 实体被持久化上下文跟踪 | `@Transactional(readOnly = true)`，或查询 DTO 投影 |
-
----
-
-## 四、MyBatis-Plus
-
-### 1、依赖
-
-MyBatis-Plus 从 3.5.13 起提供 Boot 4 专用 starter；3.5.9 起分页插件依赖的 jsqlparser 拆成了独立模块，不引入则分页插件无法使用：
-
-```xml
-<dependencyManagement>
-    <dependencies>
-        <dependency>
-            <groupId>com.baomidou</groupId>
-            <artifactId>mybatis-plus-bom</artifactId>
-            <version>3.5.17</version>
-            <type>pom</type>
-            <scope>import</scope>
-        </dependency>
-    </dependencies>
-</dependencyManagement>
-
-<dependencies>
-    <dependency>
-        <groupId>com.baomidou</groupId>
-        <!-- Boot 4；Boot 3.x 为 mybatis-plus-spring-boot3-starter -->
-        <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
-    </dependency>
-    <dependency>
-        <groupId>com.baomidou</groupId>
-        <!-- 分页插件需要；JDK 8 项目用 mybatis-plus-jsqlparser-4.9 -->
-        <artifactId>mybatis-plus-jsqlparser</artifactId>
-    </dependency>
-</dependencies>
-```
-
-```yaml
-mybatis-plus:
-  mapper-locations: classpath*:mapper/**/*.xml
-  configuration:
-    map-underscore-to-camel-case: true
-  global-config:
-    db-config:
-      id-type: auto
-      logic-delete-field: deleted
-      logic-delete-value: 1
-      logic-not-delete-value: 0
-```
-
-### 2、实体与 Mapper
-
-```java
-@Data                                   // 无关联映射的单表实体，用 @Data 没有 JPA 那些问题
-@TableName("users")
-public class User {
-
-    @TableId(type = IdType.AUTO)
-    private Long id;
-
-    private String username;
-    private String phone;
-    private Integer status;             // 1 正常，0 禁用
-
-    @TableField(fill = FieldFill.INSERT)
-    private LocalDateTime createdAt;
-
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private LocalDateTime updatedAt;
-
-    @TableLogic
-    private Integer deleted;            // 逻辑删除：查询时自动追加 deleted = 0
-
-    @Version
-    private Integer version;            // 乐观锁，需注册 OptimisticLockerInnerInterceptor
-}
-
-@Mapper
-public interface UserMapper extends BaseMapper<User> {
-
-    // 复杂 SQL 写在 XML 或注解里；#{} 是预编译参数，${} 是字符串拼接，有注入风险
-    @Select("SELECT * FROM users WHERE phone = #{phone} AND deleted = 0")
-    Optional<User> findByPhone(String phone);
-}
-```
-
-### 3、Service 层
-
-```java
-public interface UserService extends IService<User> {
-    Page<User> listByCondition(String username, int page, int size);
-    boolean updatePhone(Long userId, String phone);
-}
-
-@Service
-public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements UserService {
-
-    @Override
-    public Page<User> listByCondition(String username, int page, int size) {
-        // Lambda 条件构造器：类型安全，避免硬编码列名；逻辑删除条件由 @TableLogic 自动追加
-        LambdaQueryWrapper<User> wrapper = Wrappers.<User>lambdaQuery()
-            .like(StringUtils.isNotBlank(username), User::getUsername, username)
-            .orderByDesc(User::getCreatedAt);
-        return page(new Page<>(page, size), wrapper);   // MP 页码从 1 开始
-    }
-
-    @Override
-    public boolean updatePhone(Long userId, String phone) {
-        return lambdaUpdate()
-            .set(User::getPhone, phone)
-            .eq(User::getId, userId)
-            .update(new User());                         // 传入实体才会触发 updateFill 填充 updatedAt，无参 update() 不触发
-    }
-}
-```
-
-`StringUtils` 为 `com.baomidou.mybatisplus.core.toolkit.StringUtils`。`saveBatch` 默认按 1000 条一批提交，MySQL 需要在 URL 上加 `rewriteBatchedStatements=true` 才会真正合并成批量 INSERT。
-
-### 4、自动填充与插件
-
-```java
-@Component
-public class AutoFillHandler implements MetaObjectHandler {
-
-    @Override
-    public void insertFill(MetaObject metaObject) {
-        LocalDateTime now = LocalDateTime.now();
-        this.strictInsertFill(metaObject, "createdAt", LocalDateTime.class, now);
-        this.strictInsertFill(metaObject, "updatedAt", LocalDateTime.class, now);
-    }
-
-    @Override
-    public void updateFill(MetaObject metaObject) {
-        this.strictUpdateFill(metaObject, "updatedAt", LocalDateTime.class, LocalDateTime.now());
-    }
-}
-
-@Configuration
-public class MybatisPlusConfig {
-
-    @Bean
-    public MybatisPlusInterceptor mybatisPlusInterceptor() {
-        MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
-        interceptor.addInnerInterceptor(new PaginationInnerInterceptor(DbType.MYSQL));  // 需要 mybatis-plus-jsqlparser
-        interceptor.addInnerInterceptor(new OptimisticLockerInnerInterceptor());
-        interceptor.addInnerInterceptor(new BlockAttackInnerInterceptor());             // 拦截无 WHERE 的全表更新 / 删除
-        return interceptor;
-    }
-}
-```
-
----
-
-## 五、事务装配
+## 三、事务装配
 
 事务的传播行为、隔离级别与失效场景在 [事务管理](/spring/4_transaction) 详细展开，这里只讲 Boot 做了什么：
 
@@ -436,7 +108,7 @@ public class OrderAppService {
 
 ---
 
-## 六、多数据源
+## 四、多数据源
 
 只需按事务 `readOnly` 做一主一从路由时，手写 `AbstractRoutingDataSource` + `LazyConnectionDataSourceProxy` 就够了（第 1 小节）；多个库、多个分组时用 baomidou 的 dynamic-datasource（第 2 小节）。两种写法的事务陷阱是同一类，见第 3 小节。
 
@@ -586,7 +258,7 @@ public class UserQueryService {
 
 ---
 
-## 七、分页
+## 五、分页
 
 | 对比 | Spring Data（JPA / JDBC） | MyBatis-Plus |
 |------|--------------------------|--------------|
@@ -594,6 +266,8 @@ public class UserQueryService {
 | 请求对象 | `PageRequest.of(page, size, sort)` | `new Page<>(current, size)` |
 | 总数查询 | 返回 `Page` 时自动执行 count；用 `Slice` 可省掉 | 默认执行 count；`page.setSearchCount(false)` 关闭 |
 | 前置条件 | 无 | 注册 `PaginationInnerInterceptor` 并引入 `mybatis-plus-jsqlparser` |
+
+两边的完整写法见 [Spring Data JPA](./3_data_jpa#二、repository) 与 [MyBatis-Plus](./3_data_mybatis_plus#四、自动填充与插件)。
 
 ```java
 // Spring Data：页码从 0 开始
@@ -618,9 +292,7 @@ p2.getTotal();
 ## 小结
 
 - 选型：轻量查询用 `JdbcClient`，标准 CRUD 用 JPA，复杂 SQL 用 MyBatis / MyBatis-Plus，可以在一个项目中组合
-- JPA 实体不用 `@Data`，用 `@Getter` / `@Setter` + 基于 id 的 `equals`；关闭 `open-in-view`，不手动配置方言
-- `@Modifying` 加 `clearAutomatically = true`，事务边界放在 Service 层；审计需要 `@EnableJpaAuditing` 与 `AuditorAware`
-- MyBatis-Plus 在 Boot 4 使用 `mybatis-plus-spring-boot4-starter`；3.5.9 起分页插件需要额外引入 `mybatis-plus-jsqlparser`；`@TableLogic` 会自动追加逻辑删除条件
+- Boot 默认使用 HikariCP，`JdbcClient` 手写 SQL，结果按列名映射到 record
 - Boot 自动开启注解事务并按依赖选择事务管理器，多数据源时需要显式指定事务管理器
 - dynamic-datasource 在 Boot 4 使用 `dynamic-datasource-spring-boot4-starter`；外层事务开启后 `@DS` 切换无效，跨库写入需要分布式事务
 - Spring Data 页码从 0 开始，MyBatis-Plus 从 1 开始；深分页改用游标
@@ -628,9 +300,7 @@ p2.getTotal();
 ## 参考资料
 
 - Spring Boot SQL Databases：[https://docs.spring.io/spring-boot/reference/data/sql.html](https://docs.spring.io/spring-boot/reference/data/sql.html)
-- Spring Data JPA：[https://docs.spring.io/spring-data/jpa/reference/](https://docs.spring.io/spring-data/jpa/reference/)
 - JdbcClient：[https://docs.spring.io/spring-framework/reference/data-access/jdbc/core.html](https://docs.spring.io/spring-framework/reference/data-access/jdbc/core.html)
-- MyBatis-Plus：[https://baomidou.com/](https://baomidou.com/)
 - dynamic-datasource：[https://github.com/baomidou/dynamic-datasource](https://github.com/baomidou/dynamic-datasource)
 
-> 下一篇：[数据库版本迁移](./4_flyway) —— 用 Flyway 或 Liquibase 把表结构变更纳入版本管理，并安全地随应用发布。
+> 下一篇：[Spring Data JPA](./3_data_jpa) —— 实体映射与不用 @Data 的原因、open-in-view、Repository 派生查询与分页、审计、常见问题

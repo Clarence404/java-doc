@@ -279,7 +279,7 @@ spec:
 | 5. 应用内细粒度授权 | 对象级、数据级权限 | Spring Security 方法级授权、数据权限 |
 | 6. 持续评估 | 风险变化能实时影响会话 | 短时效令牌、CAEP 事件、SIEM 告警 |
 
-每个阶段都先以观察模式上线（PERMISSIVE、审计模式的策略、CSP 的 report-only 同理），看清实际流量后再切换为强制，避免一次性收紧导致业务中断。密钥与证书的管理（Vault、KMS）见 [数据安全](./7_data_security)。
+每个阶段都先以观察模式上线（PERMISSIVE、审计模式的策略、CSP 的 report-only 同理），看清实际流量后再切换为强制，避免一次性收紧导致业务中断。密钥与证书的管理（Vault、KMS）见 [加密算法与密钥管理](./7_data_security_crypto)。
 
 ---
 

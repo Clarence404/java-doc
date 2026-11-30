@@ -16,8 +16,8 @@
 
 ## 二、推荐阅读路径
 
-1. **先把工程搭稳**：读 [构建工具](./1_build_tools) 掌握生命周期、作用域、依赖调解与多模块结构，再读 [依赖治理](./2_dependency_governance) 建立 BOM、版本约束、漏洞扫描、自动升级和 SBOM 的闭环。
-2. **再守住质量**：读 [代码质量](./3_code_quality)，把 Sonar 质量门禁、JaCoCo 覆盖率和格式化检查接进构建。
+1. **先把工程搭稳**：读 [构建工具](./1_build_tools) 掌握生命周期、作用域、依赖调解与多模块结构（Gradle 项目读 [Gradle](./1_build_tools_gradle)），再读 [依赖治理](./2_dependency_governance) 建立 BOM、版本约束、漏洞扫描、自动升级和 SBOM 的闭环。
+2. **再守住质量**：读 [代码质量](./3_code_quality) 把格式化与静态检查接进构建，再读 [ArchUnit、JaCoCo 与 Sonar 质量门禁](./3_code_quality_gate) 守住架构约定、覆盖率与质量门禁。
 3. **统一接口约定**：读 [API 设计规范](./4_api_design_rule) 定下 URL、状态码、错误格式与版本策略，再读 [API 文档](./5_api_doc) 让文档从代码生成并进入 CI。
 4. **提升日常效率**：按需读 [开发工具](./6_dev_tools)，调整 IDE、远程调试与接口调试工具。
 5. **线上问题定位**：读 [线上诊断](./7_diagnosis) 掌握 Arthas 的常用命令与容器环境下的注意事项。

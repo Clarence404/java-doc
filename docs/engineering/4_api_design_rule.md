@@ -491,7 +491,7 @@ Link: <https://developer.example.com/changelog/v1-deprecation>; rel="deprecation
 - [ ] 非幂等写接口支持 `Idempotency-Key`，或有唯一约束兜底
 - [ ] 变更已对照兼容性表；破坏性变更已升级主版本，并规划了废弃时间线
 - [ ] OpenAPI 规范已更新入库，lint 和 oasdiff 检查通过
-- [ ] 响应中没有堆栈、SQL、内部主机名，敏感字段已脱敏（见 [数据安全](/security/7_data_security)）
+- [ ] 响应中没有堆栈、SQL、内部主机名，敏感字段已脱敏（见 [字段级加密与数据脱敏](/security/7_data_security_masking)）
 - [ ] 鉴权、限流、签名等安全措施已落实（见 [API 安全](/security/6_api_security)）
 
 ---

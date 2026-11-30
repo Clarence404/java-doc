@@ -151,7 +151,7 @@ SSO 效果来自 IdP 的全局会话：用户访问应用 B 时被重定向到 I
 | 账号源 | 内置 + LDAP / AD 联邦 + 社交登录 + 企业 IdP 代理 | 内置 + LDAP / AD |
 | 特点 | 功能全、生态大，概念较多 | 中文文档友好，含 CAS 协议，开箱即用 |
 
-国内中小项目也常用 Sa-Token SSO 自建轻量认证中心，接入方式见 [安全框架对比](/spring/10_auth_framework)。
+国内中小项目也常用 Sa-Token SSO 自建轻量认证中心，接入方式见 [Sa-Token](/spring/10_sa_token)。
 
 ---
 

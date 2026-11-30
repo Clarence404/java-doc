@@ -12,7 +12,7 @@
 
 1. **身份与登录**：先读 [认证与登录](./1_authentication) 打好密码、会话、MFA 与 Passkey 的基础，再读 [JWT 令牌机制](./1_jwt)、[OAuth2](./2_oauth2)、[OIDC](./3_oidc) 和 [单点登录](./4_sso)，弄清令牌格式、授权流程、身份层与跨系统登录的关系。
 2. **授权**：读 [权限模型：RBAC 与 ABAC](./5_rbac_abac)，区分认证与授权，掌握 RBAC、ABAC 与数据权限。
-3. **接口与数据**：读 [API 安全](./6_api_security) 与 [数据安全](./7_data_security)，补齐签名、防重放、CORS、输入校验，以及加密、脱敏、密钥管理与审计日志。
+3. **接口与数据**：读 [API 安全](./6_api_security) 与 [数据安全](./7_data_security)，补齐签名、防重放、CORS、输入校验，以及数据分级与审计日志；加密与密钥管理读 [加密算法与密钥管理](./7_data_security_crypto)，字段加密与脱敏读 [字段级加密与数据脱敏](./7_data_security_masking)。
 4. **漏洞防护**：读 [常见漏洞与防护](./8_vulnerabilities)，对照 OWASP Top 10 检查前面各层的防护是否到位。
 5. **架构演进**：最后读 [零信任架构](./9_zero_trust)，把网关边界的视角扩展到服务间 mTLS、持续验证与动态授权。
 

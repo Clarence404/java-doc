@@ -293,7 +293,7 @@ Git 里不能放明文 Secret，常用方案：
 | External Secrets Operator | Git 里只放引用，运行时从 Vault、云厂商密钥服务同步成 Secret |
 | SOPS | 加密 YAML 中的值，需要在 repo-server 侧集成解密插件 |
 
-密钥治理的通用原则见 [数据安全](/security/7_data_security)。
+密钥治理的通用原则见 [加密算法与密钥管理](/security/7_data_security_crypto)。
 
 ### 2、镜像版本更新
 

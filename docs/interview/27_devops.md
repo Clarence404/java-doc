@@ -94,7 +94,7 @@ description: 分支与评审、CI/CD、制品与供应链、发布策略与回�
 - 镜像仓库开启 tag 不可变，release 仓库禁止重复部署同一版本
 - 发布时不要重新构建：tag 触发重新 `mvn package` 会产出不同的 digest，等于没测过
 
-→ 详见 [制品与版本管理](/devops/5_artifact_version#_2、按-digest-部署)、[CI/CD 常见坑](/devops/4_ci_cd#九、常见坑)
+→ 详见 [制品与版本管理](/devops/5_artifact_version#_2、按-digest-部署)、[CI/CD 常见坑](/devops/4_ci_cd#七、常见坑)
 
 ### Q7：语义化版本怎么递增？Maven 的 SNAPSHOT 和 RELEASE 有什么区别？
 

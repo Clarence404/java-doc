@@ -25,7 +25,7 @@ Spring 应用可通过 LDAP、CAS、SAML2、OIDC 接入单点登录。本篇先�
 
 SSO 原理（三方票据模型、方案对比与选型、CAS 票据、单点登出、IAM 平台）见 [单点登录](/security/4_sso)；OIDC 协议见 [OIDC](/security/3_oidc)；OAuth2 协议见 [OAuth2](/security/2_oauth2)；JWT 见 [JWT 令牌机制](/security/1_jwt)。
 
-使用 Sa-Token 的项目，SSO 接入见 [安全框架对比 · Sa-Token SSO 接入](./10_auth_framework#三、sa-token-sso-接入)。
+使用 Sa-Token 的项目，SSO 接入见 [Sa-Token · Sa-Token SSO 接入](./10_sa_token#二、sa-token-sso-接入)。
 
 ---
 

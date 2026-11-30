@@ -43,7 +43,7 @@ Java 后端和数据平台打交道，主要在四个接口上：
 | 层 | 职责 | 常见选择 | 本模块 |
 |----|------|----------|--------|
 | 数据源 | 产生业务事实 | MySQL 业务库、App / 服务端埋点日志、Kafka 业务消息、第三方文件 | — |
-| 数据集成 | 把数据搬进数据平台，或把结果搬出去 | 批量：DataX、SeaTunnel；实时：Flink CDC、Debezium、Kafka Connect | [数据集成](./5_data_integration) |
+| 数据集成 | 把数据搬进数据平台，或把结果搬出去 | 批量：DataX、SeaTunnel；实时：Flink CDC、Debezium、Kafka Connect | [数据集成工具：DataX、SeaTunnel 与 CDC](./5_data_integration_tools) |
 | 存储 | 以开放格式长期保存全部数据 | 对象存储（S3 / OSS / MinIO）或 HDFS，上面是 Iceberg / Paimon / Hudi 表格式，存量系统大量是 Hive 表 | [大数据基础](./1_basics)、[数据湖与湖仓](./4_lakehouse) |
 | 计算 | 清洗、关联、聚合 | 批处理：Spark（存量 Hive on MR / Tez）；流处理：Flink；资源管理：YARN 或 Kubernetes | [Spark](./3_spark)、[Flink](/flink/0_overview) |
 | 查询与服务 | 交互式分析与对外提供数据 | Doris、StarRocks、Trino、ClickHouse；数据服务 API、BI 报表 | [OLAP 查询与数据服务](./7_olap_service) |
@@ -71,7 +71,7 @@ Java 后端和数据平台打交道，主要在四个接口上：
 1. **建立整体概念**：读 [大数据基础](./1_basics)（批与流、存算分离、Lambda / Kappa、HDFS 与 YARN 的现状、对象存储作为数据湖底座），知道每个组件解决什么问题。
 2. **先学怎么组织数据**：读 [数仓分层与建模](./2_data_warehouse)（ODS / DWD / DWS / ADS、维度建模、缓慢变化维、指标定义），这是后面所有文章的共同语言。
 3. **掌握批处理与存储**：读 [Spark](./3_spark)（执行模型、Shuffle、Spark SQL 调优）和 [数据湖与湖仓](./4_lakehouse)（Iceberg / Paimon / Hudi 的表格式原理与选型）。
-4. **把链路串起来**：读 [数据集成](./5_data_integration) 和 [任务调度](./6_scheduling)，理解数据如何进出平台、几百个任务如何按依赖可靠运行；实时同步细节对照 [Flink CDC](/flink/6_cdc)。
+4. **把链路串起来**：读 [数据集成](./5_data_integration)（工具见 [数据集成工具：DataX、SeaTunnel 与 CDC](./5_data_integration_tools)）和 [任务调度](./6_scheduling)，理解数据如何进出平台、几百个任务如何按依赖可靠运行；实时同步细节对照 [Flink CDC](/flink/6_cdc)。
 5. **面向使用与长期运营**：读 [OLAP 查询与数据服务](./7_olap_service) 与 [数据治理](./8_governance)，最后在 [实时数仓实战](./9_realtime_dw) 中把 Flink、Paimon、StarRocks 组合成一条完整的实时链路。
 
 复习时用 [高频面试题](./99_interview) 自测，答案在 [大数据面试题解答](/interview/35_bigdata)。

@@ -33,7 +33,7 @@ Spring Security 的过滤器链、`UserDetailsService` 等基础配置见 [Sprin
 
 ### 1、存储与密码策略
 
-密码只存 Argon2id 或 bcrypt 慢哈希，Spring Security 用 `DelegatingPasswordEncoder` 记录算法前缀并在登录时平滑升级，参数与代码见 [数据安全](./7_data_security#密码哈希)。
+密码只存 Argon2id 或 bcrypt 慢哈希，Spring Security 用 `DelegatingPasswordEncoder` 记录算法前缀并在登录时平滑升级，参数与代码见 [加密算法与密钥管理](./7_data_security_crypto#密码哈希)。
 
 密码规则以 NIST SP 800-63B-4（2025 年 8 月定稿）为准，它推翻了不少老习惯：
 
@@ -327,7 +327,7 @@ public final class TotpVerifier {
 }
 ```
 
-- **密钥要加密存储**：TOTP 密钥是共享秘密，服务端必须能还原，不能像密码那样只存哈希，用字段加密或信封加密保护，见 [数据安全](./7_data_security#信封加密)
+- **密钥要加密存储**：TOTP 密钥是共享秘密，服务端必须能还原，不能像密码那样只存哈希，用字段加密或信封加密保护，见 [加密算法与密钥管理](./7_data_security_crypto#信封加密)
 - **校验接口要限流**：6 位数字只有 100 万种组合，不限流可以在有效窗口内被暴力尝试
 - **TOTP 防不住实时钓鱼**：它解决的是密码泄露，钓鱼网站照样能实时转发动态码
 
@@ -622,7 +622,7 @@ public class RememberMeConfig {
 - **MFA**：管理后台和高价值操作强制 MFA；优先 Passkey，其次 TOTP，短信只做兜底；恢复码只存哈希
 - **再认证**：改密码、改绑手机或邮箱、关闭 MFA、导出数据前重新验证身份
 - **通知**：新设备登录、改密、MFA 变更时通过已绑定渠道通知用户
-- **审计**：登录成功与失败记录用户、IP、设备、结果与 TraceId，日志里不出现密码和令牌，见 [数据安全](./7_data_security#四、审计日志)
+- **审计**：登录成功与失败记录用户、IP、设备、结果与 TraceId，日志里不出现密码和令牌，见 [数据安全](./7_data_security#二、审计日志)
 - **传输**：登录相关页面全站 HTTPS 并开启 HSTS
 
 ---

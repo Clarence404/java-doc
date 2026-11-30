@@ -528,7 +528,7 @@ StarRocks 对应的是 `INSERT INTO FILES(...) SELECT ...`，同样支持 CSV / 
 - 所有 Repository 方法第一个参数是 `tenantId`，SQL 模板中写死 `WHERE tenant_id = :tenantId`，禁止提供"不带租户"的通用查询方法
 - 单元测试 / 集成测试覆盖"A 租户的令牌查询 B 租户数据返回空"的用例，见 [集成测试](/testing/6_integration_test)
 - 平台运营人员需要跨租户查询时，走单独的内部接口和独立账号，并记录审计日志
-- 敏感字段（手机号、地址）在 ADS 层就脱敏或不进入对外表，数据安全的通用做法见 [数据安全](/security/7_data_security)
+- 敏感字段（手机号、地址）在 ADS 层就脱敏或不进入对外表，数据安全的通用做法见 [字段级加密与数据脱敏](/security/7_data_security_masking)
 
 ---
 

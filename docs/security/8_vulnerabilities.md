@@ -21,7 +21,7 @@ OWASP Top 10 每三到四年更新一次，2025 版在 2021 版基础上做了�
 | A01 | 访问控制失效（Broken Access Control） | 水平越权、垂直越权、SSRF（2025 版并入本类） | 第五节、第十一节 |
 | A02 | 安全配置错误（Security Misconfiguration） | 默认口令、Actuator 全暴露、详细错误信息外泄、缺安全响应头 | 第三节、[API 安全](./6_api_security) |
 | A03 | 软件供应链失败（Software Supply Chain Failures） | 依赖含已知 CVE、构建链被篡改、来源不明的组件 | 第十节 |
-| A04 | 加密失败（Cryptographic Failures） | 明文传输、弱哈希存密码、密钥硬编码 | [数据安全](./7_data_security) |
+| A04 | 加密失败（Cryptographic Failures） | 明文传输、弱哈希存密码、密钥硬编码 | [加密算法与密钥管理](./7_data_security_crypto) |
 | A05 | 注入（Injection） | SQL / 命令 / 表达式注入，XSS 也归入此类 | 第二节、第三节 |
 | A06 | 不安全设计（Insecure Design） | 缺威胁建模、业务逻辑漏洞（如优惠券可无限叠加） | 贯穿全篇 |
 | A07 | 认证失败（Authentication Failures） | 撞库无限速、会话固定、弱口令 | [JWT 令牌机制](./1_jwt)、[单点登录](./4_sso) |

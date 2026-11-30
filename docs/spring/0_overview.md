@@ -36,7 +36,7 @@
 **安全（9–13）**
 
 9. [Spring Security](./9_security)：过滤器链、JWT、方法级与动态权限
-10. [安全框架对比](./10_auth_framework)：Spring Security、Shiro、Sa-Token 的取舍
+10. [安全框架对比](./10_auth_framework)：Spring Security、Shiro、Sa-Token 的取舍；Sa-Token 的鉴权与 SSO 接入见 [Sa-Token](./10_sa_token)
 11. [SSO 协议接入：LDAP、CAS 与 SAML2](./11_sso_protocols)：企业内部系统的统一账号与老牌 SSO 协议
 12. [OIDC 与 Keycloak](./12_oidc_keycloak)：OIDC 客户端登录、微服务作为资源服务器、Keycloak 角色映射与单点登出
 13. [Spring Authorization Server](./13_authorization_server)：自建认证中心、客户端注册、签名密钥与 Token 定制

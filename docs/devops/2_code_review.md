@@ -42,7 +42,7 @@ Review 首先保证**主干代码整体健康度只升不降**，其次是知识
 | 阶段 | 由谁负责 | 内容 | 详见 |
 |------|----------|------|------|
 | 作者自检 | 作者 | 拆分 PR、填写模板、本地构建通过、自己先通读一遍 diff | 第四节 |
-| 自动检查 | CI | 编译、单元 / 集成测试、格式检查（Spotless / Checkstyle）、静态分析与覆盖率（SonarQube / JaCoCo） | [CI/CD](./4_ci_cd)、[代码质量](/engineering/3_code_quality) |
+| 自动检查 | CI | 编译、单元 / 集成测试、格式检查（Spotless / Checkstyle）、静态分析与覆盖率（SonarQube / JaCoCo） | [CI/CD](./4_ci_cd)、[ArchUnit、JaCoCo 与 Sonar 质量门禁](/engineering/3_code_quality_gate) |
 | 安全扫描 | CI / 平台 | CodeQL 等 SAST、密钥扫描（推送保护）、依赖漏洞扫描 | [常见漏洞与防护](/security/8_vulnerabilities)、[依赖治理](/engineering/2_dependency_governance) |
 | AI 预审 | 机器人（可选） | 自动留下评论和修改建议，供作者和 Reviewer 参考 | 第七节 |
 | 人工 Review | Reviewer / Code Owner | 设计、正确性、边界、可维护性等机器判断不了的问题 | 第五节 |

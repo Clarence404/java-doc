@@ -170,7 +170,7 @@ HTTP 服务对外暴露一般不直接用 `LoadBalancer`，而是让流量先经
 - **Secret**：敏感配置，用法与 ConfigMap 相同，但 kubelet 只把它下发到用到它的节点，并且挂载在内存文件系统中
 
 ::: warning Secret 默认只是 base64 编码
-Secret 在 etcd 里默认是明文存储（base64 不是加密），能读 Secret 的人就能拿到原文。生产环境至少要做三件事：用 RBAC 限制 Secret 的读取权限；在 apiserver 开启静态加密（EncryptionConfiguration，最好对接 KMS）；不要把 Secret 清单提交到 Git，改用 External Secrets Operator 从 Vault / 云 KMS 同步。密钥管理的通用做法见 [数据安全](/security/7_data_security)。
+Secret 在 etcd 里默认是明文存储（base64 不是加密），能读 Secret 的人就能拿到原文。生产环境至少要做三件事：用 RBAC 限制 Secret 的读取权限；在 apiserver 开启静态加密（EncryptionConfiguration，最好对接 KMS）；不要把 Secret 清单提交到 Git，改用 External Secrets Operator 从 Vault / 云 KMS 同步。密钥管理的通用做法见 [加密算法与密钥管理](/security/7_data_security_crypto)。
 :::
 
 **以环境变量注入的配置不会热更新**，修改 ConfigMap 后需要重启 Pod（`kubectl rollout restart`）；以卷挂载的文件会在一段时间（kubelet 同步周期，约 1 分钟）后更新，但使用 `subPath` 挂载的文件不会更新。

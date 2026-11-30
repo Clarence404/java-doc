@@ -28,7 +28,7 @@ description: spring.config.import 接入、gRPC 推送刷新、@RefreshScope 与
 | **Spring Cloud Config** | Spring 官方，仍在维护；后端支持 Git、Vault、JDBC、Redis、AWS 等；变更推送需配合 Spring Cloud Bus | 配置走 Git 评审流程、已有 Vault 的团队 |
 | **Kubernetes ConfigMap / Secret** | 平台原生；Spring Cloud Kubernetes 可监听变更并触发刷新 | 运行在 K8s 上、不想再引入配置中心 |
 
-敏感配置（数据库密码、第三方密钥）优先放 Vault、K8s Secret 或云厂商 KMS，Jasypt 加密只是退而求其次的方案，对比见 [数据安全](/security/7_data_security)。
+敏感配置（数据库密码、第三方密钥）优先放 Vault、K8s Secret 或云厂商 KMS，Jasypt 加密只是退而求其次的方案，对比见 [加密算法与密钥管理](/security/7_data_security_crypto)。
 
 ---
 

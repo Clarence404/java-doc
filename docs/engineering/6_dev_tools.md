@@ -125,7 +125,7 @@ log.debug("$MSG$: {}", $VAR$);$END$
 
 | 插件 | 用途 |
 |------|------|
-| **SonarQube for IDE** | 原 SonarLint，本地实时扫描；连接 SonarQube Server / Cloud 后与服务端规则和质量配置同步，见 [代码质量](./3_code_quality) |
+| **SonarQube for IDE** | 原 SonarLint，本地实时扫描；连接 SonarQube Server / Cloud 后与服务端规则和质量配置同步，见 [ArchUnit、JaCoCo 与 Sonar 质量门禁](./3_code_quality_gate) |
 | **MyBatisX** | Mapper 接口与 XML 互跳、SQL 补全、代码生成 |
 | **MapStruct Support** | MapStruct 映射属性补全、校验与跳转 |
 | **String Manipulation** | camelCase / snake_case / 常量名等格式互转 |

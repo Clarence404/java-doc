@@ -29,7 +29,7 @@ cloud-init 负责开机初始化，Packer 负责把软件提前烘焙进镜像�
 
 - **进镜像**：系统补丁、JDK、node_exporter、OpenTelemetry Java Agent、安全基线、时区与内核参数
 - **开机注入**：环境名、配置中心地址、主机名、要部署的应用版本、启动服务
-- **不要进镜像**：密钥和证书（镜像会被复制、共享，密钥进去就收不回来），交给 KMS / Secrets Manager 在运行时读取，见 [数据安全](/security/7_data_security)
+- **不要进镜像**：密钥和证书（镜像会被复制、共享，密钥进去就收不回来），交给 KMS / Secrets Manager 在运行时读取，见 [加密算法与密钥管理](/security/7_data_security_crypto)
 
 ![Packer、Terraform、cloud-init、Ansible 的分工](../assets/cloud-native/cloud-init-tool-division.svg)
 

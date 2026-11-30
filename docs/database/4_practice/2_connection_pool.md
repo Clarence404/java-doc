@@ -300,7 +300,7 @@ spring:
 
 ### 3、读写分离多数据源
 
-读写分离、按租户切换数据源是在 Spring 层做路由（`AbstractRoutingDataSource` 加 `LazyConnectionDataSourceProxy`），写法与事务陷阱见 [数据访问 · 多数据源](/spring-boot/3_data_access#六、多数据源)。连接池这一侧只要记住：每个数据源各有一个池，池大小按各自的库分别估算，主库和副本的连接数加起来不能超过各自的上限。
+读写分离、按租户切换数据源是在 Spring 层做路由（`AbstractRoutingDataSource` 加 `LazyConnectionDataSourceProxy`），写法与事务陷阱见 [数据访问 · 多数据源](/spring-boot/3_data_access#四、多数据源)。连接池这一侧只要记住：每个数据源各有一个池，池大小按各自的库分别估算，主库和副本的连接数加起来不能超过各自的上限。
 
 ---
 
@@ -310,7 +310,7 @@ spring:
 - 池大小公式中的核数是数据库服务器的核数，结果是所有应用实例共享的总活跃连接数；先缩短连接持有时间，再考虑加大池
 - Druid 在 Spring Boot 3 上要用 `druid-spring-boot-3-starter`；监控页生产环境关闭或用强口令 + IP 白名单保护，`remove-abandoned` 只在排查时开启
 - PostgreSQL 每连接一个进程，实例多时前置 PgBouncer `transaction` 模式；1.21 起配置 `max_prepared_statements` 支持协议级预编译语句
-- 泄漏用 `leakDetectionThreshold` 定位借出堆栈；读写分离的数据源路由在 Spring 层做，见 [数据访问 · 多数据源](/spring-boot/3_data_access#六、多数据源)
+- 泄漏用 `leakDetectionThreshold` 定位借出堆栈；读写分离的数据源路由在 Spring 层做，见 [数据访问 · 多数据源](/spring-boot/3_data_access#四、多数据源)
 
 ## 参考资料
 

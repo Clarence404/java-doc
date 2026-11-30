@@ -372,7 +372,7 @@ public record DenylistValidator(TokenDenylist denylist) implements OAuth2TokenVa
 
 ## 八、密钥轮换：kid 与 JWKS
 
-本节是站内签名密钥轮换的主文档，[数据安全](./7_data_security) 中的密钥管理只讲通用的 KMS 与加密密钥，JWT 签名密钥以此为准。
+本节是站内签名密钥轮换的主文档，[加密算法与密钥管理](./7_data_security_crypto) 中的密钥管理只讲通用的 KMS 与加密密钥，JWT 签名密钥以此为准。
 
 ![签名密钥轮换：kid + JWKS](../assets/security/jwt-key-rotation.svg)
 

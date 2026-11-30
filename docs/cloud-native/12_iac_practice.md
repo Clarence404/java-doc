@@ -413,7 +413,7 @@ State 里保存着所有资源属性的明文，包括数据库初始密码、�
 - **计划文件同样敏感**：`tfplan` 里有完整的变量值，制品保留期设短，日志里不要 `cat` 计划 JSON
 - **OpenTofu 用户**：可以开启客户端 State 加密（1.7+），在写入 Backend 之前就加密
 
-**密钥本身**（数据库密码、API Token）不应写在 `.tfvars` 里提交：放进 Vault 或云厂商的密钥管理服务，由 Terraform 在运行时读取，或交给应用启动时拉取。Vault 动态凭证与密钥轮换的做法见 [数据安全](/security/7_data_security)。
+**密钥本身**（数据库密码、API Token）不应写在 `.tfvars` 里提交：放进 Vault 或云厂商的密钥管理服务，由 Terraform 在运行时读取，或交给应用启动时拉取。Vault 动态凭证与密钥轮换的做法见 [加密算法与密钥管理](/security/7_data_security_crypto)。
 
 ---
 
