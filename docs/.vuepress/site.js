@@ -28,11 +28,11 @@ export const SUMMARY = {
         {text: '基础体系', from: 1},
         {text: '框架生态', from: 7},
         {text: '数据存储', from: 12},
-        {text: '分布式架构', from: 16},
+        {text: '分布式', from: 16},
         {text: '架构设计', from: 19},
         {text: '三高架构', from: 23},
         {text: '研发效能', from: 26},
-        {text: '运维保障', from: 30},
+        {text: '运维保障', from: 29},
         {text: '物联网', from: 33},
         {text: 'AI 应用', from: 34},
         {text: '数据计算', from: 35},
@@ -150,7 +150,7 @@ export const GROUPS = [
         ],
     },
     {
-        name: '分布式架构', tagline: '分布式理论与机制、微服务拆分与 Spring Cloud 落地', modules: [
+        name: '分布式', tagline: '分布式理论与机制、微服务拆分与 Spring Cloud 落地', modules: [
             {
                 name: '分布式基础', dir: 'distributed', interview: ['16_distributed'],
                 desc: 'CAP / Raft / 一致性哈希 / 分布式 ID / 分布式锁 / 分布式事务 / 会话 / 调度与工作流',
@@ -209,19 +209,19 @@ export const GROUPS = [
         ],
     },
     {
-        name: '研发效能', tagline: '测试工程、DevOps、工程效率与实战手册', modules: [
+        name: '研发效能', tagline: '测试工程、DevOps 与工程效率', modules: [
             {name: '测试工程', dir: 'testing', interview: ['26_testing'], desc: '测试分层 / JUnit 6 / Mockito / 集成测试 / TDD / Testcontainers / 契约测试 / 性能测试 / 接口与 E2E'},
             {name: 'DevOps', dir: 'devops', interview: ['27_devops'], desc: 'Git 工作流 / CI/CD / Code Review / 开发规范 / 发布策略 / 制品与环境'},
             {name: '工程效率', dir: 'engineering', interview: ['28_engineering'], desc: '构建工具 / 开发工具 / 代码质量 / Arthas 诊断 / 依赖治理 / API 文档与规范'},
+        ],
+    },
+    {
+        name: '运维保障', tagline: '排障手册、云原生、可观测性与安全', modules: [
             {
                 name: '实战手册', dir: 'handbook', interview: ['29_handbook'],
                 desc: '常用命令速查 / 线上故障案例：现象、排查、根因、修复与预防',
                 subdirs: {'1_cheatsheet': '速查表', '2_incidents': '故障案例'},
             },
-        ],
-    },
-    {
-        name: '运维保障', tagline: '云原生、可观测性与安全', modules: [
             {
                 name: '云原生', dir: 'cloud-native', interview: ['30_cloud_native'],
                 desc: 'Linux / 虚拟化 / Docker / Kubernetes / Gateway API / Helm / Argo CD / 服务网格 / Terraform / Ansible / IaC 实践 / 云平台 / Cloudflare / VPS',
