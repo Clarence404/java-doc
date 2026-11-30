@@ -4,7 +4,7 @@ description: 工作原理与 Ryuk、2.x 依赖与包名、JUnit 集成、等待�
 
 # Testcontainers
 
-> 前置阅读：[集成测试](./3_integration_test)、[Docker](/cloud-native/5_docker)
+> 前置阅读：[集成测试](./6_integration_test)、[Docker](/cloud-native/5_docker)
 
 Testcontainers 通过 Docker 为测试拉起真实的 PostgreSQL、Redis、Kafka。本篇讲包名变化、生命周期、等待策略、复用提速与 CI 配置，基线为 Testcontainers 2。
 
@@ -172,7 +172,7 @@ class JdbcOrderRepositoryTest {
 
 - `@Testcontainers` 注册扩展，扩展扫描所有 `@Container` 字段并管理其启停
 - `disabledWithoutDocker = true`：没有 Docker 的机器上跳过而不是失败，适合部分开发者本地没装 Docker 的团队；CI 上不要依赖它掩盖环境问题，也可以用方法级的 `@EnabledIfDockerAvailable`
-- `withInitScript` 从 classpath 执行建表脚本；真实项目更推荐让 Flyway 执行迁移脚本，顺带测试迁移本身，见 [集成测试 · 测试数据管理](./3_integration_test#四、测试数据管理)
+- `withInitScript` 从 classpath 执行建表脚本；真实项目更推荐让 Flyway 执行迁移脚本，顺带测试迁移本身，见 [集成测试 · 测试数据管理](./6_integration_test#四、测试数据管理)
 - 第二个用例能抓到 H2 很可能放过的问题：约束名、错误信息、`NUMERIC` 精度都是 PostgreSQL 的真实行为
 
 ### 2、static 与实例字段：生命周期不同
@@ -183,7 +183,7 @@ class JdbcOrderRepositoryTest {
 | 实例字段 | 每个测试方法前 | 每个测试方法后 | 需要绝对干净的容器，代价是每个方法都等一次启动 |
 | 单例（第八节） | 第一次用到时 | JVM 退出时由 Ryuk 清理 | 多个测试类共享 |
 
-`@Testcontainers(parallel = true)` 可以让同一类中的多个容器并行启动，缩短等待；它不改变上表的生命周期。官方说明扩展**不支持与 JUnit 的并行测试执行同时使用**，并行跑测试类时改用单例容器或进程级并行（见 [集成测试 · 并行执行](./3_integration_test#七、并行执行)）。
+`@Testcontainers(parallel = true)` 可以让同一类中的多个容器并行启动，缩短等待；它不改变上表的生命周期。官方说明扩展**不支持与 JUnit 的并行测试执行同时使用**，并行跑测试类时改用单例容器或进程级并行（见 [集成测试 · 并行执行](./6_integration_test#七、并行执行)）。
 
 在 Spring Boot 里用 `@ServiceConnection` 自动注入连接信息、把容器声明成 Bean 共享、开发期用容器启动应用，见 [Spring Boot 测试 · Testcontainers 集成](/spring-boot/10_testing#五、testcontainers-集成)。
 
@@ -366,7 +366,7 @@ class OrderEventKafkaTest {
 }
 ```
 
-消费端循环 `poll` 而不是只调用一次：新消费者第一次 `poll` 可能还在加入消费组、分配分区，一次拿不到消息不代表消息没发出去。在 Spring 应用里测 `@KafkaListener` 时用 Awaitility 等待副作用，见 [集成测试 · 两个典型场景](./3_integration_test#三、两个典型场景)。
+消费端循环 `poll` 而不是只调用一次：新消费者第一次 `poll` 可能还在加入消费组、分配分区，一次拿不到消息不代表消息没发出去。在 Spring 应用里测 `@KafkaListener` 时用 Awaitility 等待副作用，见 [集成测试 · 两个典型场景](./6_integration_test#三、两个典型场景)。
 
 ### 4、LocalStack：AWS 服务
 
@@ -461,9 +461,9 @@ class NetworkExample {
 | 每个测试用唯一业务键 | 订单号、客户号带随机后缀，断言只查自己的数据 | 支持并行；断言不能写「表里只有一行」 |
 | 事务回滚 | 测试在事务中执行，结束回滚 | 只适用于被测代码与测试共用一个连接 / 事务的场景，Spring 中的陷阱见 [Spring Boot 测试](/spring-boot/10_testing#六、事务回滚语义与陷阱) |
 
-清表的写法见下一节的 `OrderQueryIT`。Kafka 主题无法「清空」，用每个测试独立的主题名或消费组，或者只断言带本测试唯一键的消息。数据策略的完整讨论（Flyway 建表、种子数据、并发隔离）见 [集成测试 · 测试数据管理](./3_integration_test#四、测试数据管理)。
+清表的写法见下一节的 `OrderQueryIT`。Kafka 主题无法「清空」，用每个测试独立的主题名或消费组，或者只断言带本测试唯一键的消息。数据策略的完整讨论（Flyway 建表、种子数据、并发隔离）见 [集成测试 · 测试数据管理](./6_integration_test#四、测试数据管理)。
 
-集成测试该测什么、数据怎么隔离、Surefire / Failsafe 怎么分，见 [集成测试](./3_integration_test)。
+集成测试该测什么、数据怎么隔离、Surefire / Failsafe 怎么分，见 [集成测试](./6_integration_test)。
 
 ---
 
@@ -567,7 +567,7 @@ class ReusableExample {
 - **固定镜像 tag 并预拉取**：写 `postgres:18-alpine` 而不是 `latest`，CI 中可以在测试前 `docker pull`，或把镜像层缓存起来
 - **私有镜像仓库代理**：公司网络访问 Docker Hub 慢或受限时，设置 `hub.image.name.prefix=registry.example.com/mirror/`（或环境变量 `TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX`），Testcontainers 会给所有 Docker Hub 镜像自动加前缀，代码里的镜像名不用改
 - **选轻量镜像**：`-alpine` 变体、`apache/kafka-native` 启动更快
-- **只在需要时启动**：单元测试不要继承集成测试基类；用 Failsafe 把带容器的测试分开，见 [集成测试 · Surefire 与 Failsafe 分离](./3_integration_test#六、maven-surefire-与-failsafe-分离)
+- **只在需要时启动**：单元测试不要继承集成测试基类；用 Failsafe 把带容器的测试分开，见 [集成测试 · Surefire 与 Failsafe 分离](./6_integration_test#六、maven-surefire-与-failsafe-分离)
 
 ---
 
@@ -583,7 +583,7 @@ Testcontainers 只需要一个可访问的 Docker API。不同 CI 环境差别�
 | Kubernetes 上的 Runner | DinD sidecar 或远程 Docker | 通常需要特权容器；或改用远端 Docker 环境 |
 | 无 Docker 的环境 | Testcontainers Cloud | 安装其 agent 后容器在云端运行，测试代码不变 |
 
-GitHub Actions 的完整流水线和集成测试 Job 拆分见 [集成测试 · 在 CI 中运行](./3_integration_test#八、在-ci-中运行)，这里不重复。GitLab CI 使用 Docker-in-Docker 的写法：
+GitHub Actions 的完整流水线和集成测试 Job 拆分见 [集成测试 · 在 CI 中运行](./6_integration_test#八、在-ci-中运行)，这里不重复。GitLab CI 使用 Docker-in-Docker 的写法：
 
 ```yaml
 # .gitlab-ci.yml（节选）
@@ -621,7 +621,7 @@ integration-test:
 | 速度 | 比内存替身慢；单例 + 上下文缓存后，一个中型套件的容器总开销通常在十几秒量级 |
 | 环境依赖 | 必须有 Docker；Windows / macOS 依赖 Docker Desktop 或兼容实现，CI 需要按上一节准备 |
 | 资源 | Kafka、Elasticsearch 等容器占用数百 MB 到数 GB 内存，多 fork 并行时要算好 Runner 规格 |
-| 覆盖范围 | 验证「我与中间件」的配合；「我与其他服务」的接口兼容交给 [契约测试](./6_contract_test)，完整业务链路交给少量端到端测试 |
+| 覆盖范围 | 验证「我与中间件」的配合；「我与其他服务」的接口兼容交给 [契约测试](./9_contract_test)，完整业务链路交给少量端到端测试 |
 
 ---
 
@@ -654,4 +654,4 @@ integration-test:
 - GitLab CI：[GitLab CI](https://java.testcontainers.org/supported_docker_environment/continuous_integration/gitlab_ci/)
 - Spring Boot 中的 Testcontainers：[Testcontainers](https://docs.spring.io/spring-boot/reference/testing/testcontainers.html)
 
-> 下一篇：[契约测试](./6_contract_test)
+> 下一篇：[WireMock](./8_wiremock) —— WireMock 与 Mockito 分工、standalone 依赖、请求匹配、延迟与故障模拟、Spring 集成

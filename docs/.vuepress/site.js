@@ -80,7 +80,7 @@ export const GROUPS = [
                     {text: '常用组件', from: 5},
                     {text: '响应式 Web', from: 8},
                     {text: '安全', from: 9},
-                    {text: '批处理与集成', from: 12},
+                    {text: '批处理与集成', from: 14},
                 ],
             },
             {
@@ -210,7 +210,15 @@ export const GROUPS = [
     },
     {
         name: '研发效能', tagline: '测试工程、DevOps 与工程效率', modules: [
-            {name: '测试工程', dir: 'testing', interview: ['26_testing'], desc: '测试分层 / JUnit 6 / Mockito / 集成测试 / TDD / Testcontainers / 契约测试 / 性能测试 / 接口与 E2E'},
+            {
+                name: '测试工程', dir: 'testing', interview: ['26_testing'],
+                desc: '测试分层 / JUnit 6 / AssertJ / Mockito / TDD / 集成测试 / Testcontainers / WireMock / 契约测试 / 性能测试 / 接口与 E2E',
+                sidebar: [
+                    {text: '单元测试', from: 1},
+                    {text: '集成与契约', from: 6},
+                    {text: '性能与端到端', from: 12},
+                ],
+            },
             {name: 'DevOps', dir: 'devops', interview: ['27_devops'], desc: 'Git 工作流 / CI/CD / Code Review / 开发规范 / 发布策略 / 制品与环境'},
             {name: '工程效率', dir: 'engineering', interview: ['28_engineering'], desc: '构建工具 / 开发工具 / 代码质量 / Arthas 诊断 / 依赖治理 / API 文档与规范'},
         ],
@@ -317,6 +325,21 @@ export const BASELINE = {
 
 // 重定向：文章搬家后旧地址自动跳到新地址（@vuepress/plugin-redirect），键为旧路径、值为新路径，均不带 .html
 export const REDIRECTS = {
+    // 2026-11：Spring SSO、测试工程、告警按产品拆分；测试工程分「单元测试 / 集成与契约 / 性能与端到端」三组
+    '/spring/11_single_sign_on': '/spring/11_sso_protocols',
+    '/spring/12_batch': '/spring/14_batch',
+    '/spring/13_integration': '/spring/15_integration',
+    '/testing/1_unit_test': '/testing/1_junit',
+    '/testing/2_mock': '/testing/3_mockito',
+    '/testing/3_integration_test': '/testing/6_integration_test',
+    '/testing/4_tdd': '/testing/5_tdd',
+    '/testing/5_testcontainers': '/testing/7_testcontainers',
+    '/testing/6_contract_test': '/testing/9_contract_test',
+    '/testing/7_performance_test': '/testing/12_performance_test',
+    '/testing/8_api_e2e_test': '/testing/15_api_e2e_test',
+    '/observability/4_alerting': '/observability/4_alert_rules',
+    '/observability/5_opentelemetry': '/observability/7_opentelemetry',
+    '/observability/6_profiling': '/observability/8_profiling',
     // 2026-11：NoSQL 与消息队列按产品拆分文章，每类 / 每种 MQ 一组；旧地址跳到拆分后的第一篇
     '/nosql/1_kv_db': '/nosql/1_kv_store',
     '/nosql/2_document_db': '/nosql/3_mongodb_basics',
@@ -559,7 +582,7 @@ export const ROUTES = [
             {title: '团队规范', time: '第 1–2 天', items: ['devops/1_git_workflow', 'devops/3_dev_standards', 'devops/2_code_review', 'handbook/1_cheatsheet/1_git', 'handbook/1_cheatsheet/7_build']},
             {title: '工程与框架', time: '第 3–5 天', items: ['architecture/2_package_structure', 'spring-boot/1_spring_boot', 'spring-boot/5_config', 'spring-boot/2_web_dev', 'engineering/4_api_design_rule', 'spring-boot/3_data_access', 'spring-boot/9_logging']},
             {title: '数据与缓存', time: '第 6–8 天', items: ['database/1_mysql/7_table_design', 'database/1_mysql/3_topic_index', 'database/1_mysql/4_topic_transaction', 'database/1_mysql/8_fallible_point', 'cache/5_redis_practice', 'cache/10_cache_consistency']},
-            {title: '测试与上线', time: '第 9–10 天', items: ['testing/1_unit_test', 'spring-boot/10_testing', 'devops/4_ci_cd', 'devops/7_release_strategy', 'observability/1_logging', 'handbook/1_cheatsheet/0_linux']},
+            {title: '测试与上线', time: '第 9–10 天', items: ['testing/1_junit', 'spring-boot/10_testing', 'devops/4_ci_cd', 'devops/7_release_strategy', 'observability/1_logging', 'handbook/1_cheatsheet/0_linux']},
         ],
     },
     {
@@ -590,7 +613,7 @@ export const ROUTES = [
         stages: [
             {title: '先把工具备好', items: ['handbook/1_cheatsheet/0_linux', 'handbook/1_cheatsheet/3_arthas', 'handbook/1_cheatsheet/4_jvm', 'engineering/7_diagnosis', 'jvm/8_monitoring_tools']},
             {title: '方法与原理', items: ['high-perf/2_methodology', 'os/5_load_cpu', 'jvm/9_troubleshooting', 'high-perf/3_profilers']},
-            {title: '看得见系统', items: ['observability/1_logging', 'observability/2_metrics', 'observability/3_tracing', 'observability/6_profiling']},
+            {title: '看得见系统', items: ['observability/1_logging', 'observability/2_metrics', 'observability/3_tracing', 'observability/8_profiling']},
             {title: '典型案例', items: ['handbook/2_incidents/3_cpu_high', 'handbook/2_incidents/0_heap_oom', 'handbook/2_incidents/2_full_gc', 'handbook/2_incidents/4_thread_pool_exhausted', 'handbook/2_incidents/6_slow_sql_pool', 'handbook/2_incidents/12_mq_backlog', 'handbook/2_incidents/18_load_high_cpu_low']},
             {title: '应急与复盘', items: ['high-avail/11_incident_response']},
         ],

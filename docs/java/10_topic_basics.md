@@ -487,7 +487,7 @@ a.stripTrailingZeros().equals(b.stripTrailingZeros());   // true
 
 - 判断金额相等、大小一律用 `compareTo`
 - `BigDecimal` 作 `HashMap` / `HashSet` 的 key 时，`2.0` 与 `2.00` 是两个 key；需要按数值去重先 `stripTrailingZeros()`，或改用 `TreeMap`（按 `compareTo` 判等）
-- 单元测试断言用 AssertJ 的 `isEqualByComparingTo`，见 [单元测试](/testing/1_unit_test)
+- 单元测试断言用 AssertJ 的 `isEqualByComparingTo`，见 [AssertJ、测试数据与时间控制](/testing/2_assertj)
 
 ### 4、除法与舍入：显式写出 scale 和 RoundingMode
 

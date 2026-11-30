@@ -219,7 +219,7 @@ description: 拆分与演进、通信与 RPC、微服务模式、分布式场景
 
 **一句话**：服务各自发布，提供方改了接口很容易把调用方搞坏；契约测试让调用方写下「我需要你返回什么」，提供方在 CI 里用它验证，一旦改坏就构建失败。
 
-→ 完整答案见 [测试工程面试题解答](/interview/26_testing) Q11；正文详见 [微服务设计模式](/microservices/3_patterns#_4、消费者驱动契约测试-consumer-driven-contract)、[契约测试](/testing/6_contract_test)
+→ 完整答案见 [测试工程面试题解答](/interview/26_testing) Q11；正文详见 [微服务设计模式](/microservices/3_patterns#_4、消费者驱动契约测试-consumer-driven-contract)、[契约测试](/testing/9_contract_test)
 
 ## 四、分布式场景
 

@@ -200,7 +200,7 @@ sum(rate(http_server_requests_seconds_bucket{le="0.3"}[5m]))
   / sum(rate(http_server_requests_seconds_count[5m]))
 ```
 
-指标体系建设见 [指标监控](/observability/2_metrics)，告警分级与值班见 [告警体系](/observability/4_alerting)。
+指标体系建设见 [指标监控](/observability/2_metrics)，告警分级与值班见 [告警降噪与 Grafana Alerting](/observability/6_alert_noise)。
 
 ---
 

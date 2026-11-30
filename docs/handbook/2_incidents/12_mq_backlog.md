@@ -204,7 +204,7 @@ spring:
 - 所有 HTTP / RPC 客户端必须配置连接超时和读超时
 - 修改消费逻辑的发布，同时评估 `max.poll.records` × 单条最坏耗时
 
-**测试**：压测增加消费链路场景：按峰值速率向测试 Topic 灌消息，同时把下游 coupon-service 注入 500ms 延迟，观察 lag 是否收敛、成员是否稳定（见 [性能测试](/testing/7_performance_test)）。
+**测试**：压测增加消费链路场景：按峰值速率向测试 Topic 灌消息，同时把下游 coupon-service 注入 500ms 延迟，观察 lag 是否收敛、成员是否稳定（见 [性能测试](/testing/12_performance_test)）。
 
 ---
 

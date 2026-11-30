@@ -12,7 +12,7 @@ description: QPS / TPS / RT / 并发数、分位数、资源指标、Little 定�
 
 **QPS、RT、并发数三者由 Little 定律联系在一起（见第四节），其余指标是它们在不同场景下的变体。**
 
-压测时如何采集这些指标见 [性能测试](/testing/7_performance_test)。
+压测时如何采集这些指标见 [性能测试](/testing/12_performance_test)。
 
 | 指标 | 含义 | 单位 | 注意点 |
 |------|------|------|--------|

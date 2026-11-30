@@ -503,4 +503,4 @@ docker run --rm -p 3000:3000 -p 4317:4317 -p 4318:4318 grafana/otel-lgtm
 - Loki 接收 OTLP：[Ingesting logs to Loki using OpenTelemetry Collector](https://grafana.com/docs/loki/latest/send-data/otel/)
 - 本地 LGTM 镜像：[grafana/docker-otel-lgtm](https://github.com/grafana/docker-otel-lgtm)
 
-> 下一篇：[持续剖析与 eBPF](./6_profiling)
+> 下一篇：[持续剖析与 eBPF](./8_profiling) —— 持续剖析原理与开销、Java 方案、eBPF 原理、eBPF 剖析与自动插桩、平台选型、落地与风险

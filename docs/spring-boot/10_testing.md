@@ -14,7 +14,7 @@ Spring Boot 提供从切片到全量上下文的测试支持。本篇讲单元�
 
 版本基线为 Spring Boot 4（Spring Framework 7.x，JUnit 6），3.x 差异单独标出。
 
-测试分层、覆盖率等通用原则见 [测试工程总览](/testing/0_overview)，Mockito 本身的用法见 [Mock 测试](/testing/2_mock)，Testcontainers 本身见 [Testcontainers](/testing/5_testcontainers)。
+测试分层、覆盖率等通用原则见 [测试工程总览](/testing/0_overview)，Mockito 本身的用法见 [测试替身与 Mockito 基础](/testing/3_mockito)，Testcontainers 本身见 [Testcontainers](/testing/7_testcontainers)。
 
 ### 1、spring-boot-starter-test 里有什么
 
@@ -391,7 +391,7 @@ Mock 默认在每个测试方法后重置（`reset = MockReset.AFTER`），不�
 
 ## 五、Testcontainers 集成
 
-Testcontainers 的基本概念与通用用法见 [Testcontainers](/testing/5_testcontainers)，这里只讲 Spring Boot 的集成方式。需要的测试依赖：`spring-boot-testcontainers`，以及对应的 Testcontainers 模块（Testcontainers 2.0 起 artifact 统一加 `testcontainers-` 前缀，如 `org.testcontainers:testcontainers-postgresql`，类也移到了 `org.testcontainers.postgresql` 等模块包下）。
+Testcontainers 的基本概念与通用用法见 [Testcontainers](/testing/7_testcontainers)，这里只讲 Spring Boot 的集成方式。需要的测试依赖：`spring-boot-testcontainers`，以及对应的 Testcontainers 模块（Testcontainers 2.0 起 artifact 统一加 `testcontainers-` 前缀，如 `org.testcontainers:testcontainers-postgresql`，类也移到了 `org.testcontainers.postgresql` 等模块包下）。
 
 ### 1、@ServiceConnection（Boot 3.1+）
 
@@ -464,7 +464,7 @@ public class TestOrderApplication {
 
 用 `./mvnw spring-boot:test-run` 或 `./gradlew bootTestRun` 启动。配合 DevTools 时给容器 Bean 加 `@RestartScope`，热重启时容器不会重建、数据不丢。
 
-想让容器在多次 `mvn test` 之间也保留，可以用 Testcontainers 自身的容器复用机制，具体配置见 [Testcontainers](/testing/5_testcontainers)。
+想让容器在多次 `mvn test` 之间也保留，可以用 Testcontainers 自身的容器复用机制，具体配置见 [Testcontainers](/testing/7_testcontainers)。
 
 ---
 

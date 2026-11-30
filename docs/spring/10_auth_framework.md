@@ -1,12 +1,12 @@
 ---
-description: Security / Sa-Token / Shiro 对比、Sa-Token 鉴权与封禁、Shiro 3、迁移与选型
+description: Security / Sa-Token / Shiro 对比、Sa-Token 鉴权与 SSO、Shiro 3、迁移选型
 ---
 
 # 安全框架对比
 
 > 前置阅读：[Spring Security](./9_security)
 
-Spring Security、Sa-Token、Apache Shiro 是常见的三种认证授权框架。本篇对比三者定位与版本状态，讲 Sa-Token 与 Shiro 3 的接入，以及选型与迁移。
+Spring Security、Sa-Token、Apache Shiro 是常见的三种认证授权框架。本篇对比三者定位与版本状态，讲 Sa-Token（含 SSO）与 Shiro 3 的接入，以及选型与迁移。
 
 ---
 
@@ -28,7 +28,7 @@ Spring Security、Sa-Token、Apache Shiro 是常见的三种认证授权框架�
 
 一句话：**Spring Security 能力最全、与 Spring 生态绑定最深；Sa-Token 上手最快、API 最直白；Shiro 适合非 Spring 或遗留项目。**
 
-权限模型（RBAC / ABAC）见 [权限模型：RBAC 与 ABAC](/security/5_rbac_abac)；OAuth2 / JWT 见 [OAuth2](/security/2_oauth2) / [JWT 令牌机制](/security/1_jwt)；SSO 原理见 [单点登录](/security/4_sso)，Sa-Token SSO 的接入代码见 [Spring SSO 接入](./11_single_sign_on)。
+权限模型（RBAC / ABAC）见 [权限模型：RBAC 与 ABAC](/security/5_rbac_abac)；OAuth2 / JWT 见 [OAuth2](/security/2_oauth2) / [JWT 令牌机制](/security/1_jwt)；SSO 原理见 [单点登录](/security/4_sso)，Sa-Token SSO 的接入代码见[第三节](#三、sa-token-sso-接入)。
 
 ---
 
@@ -269,12 +269,119 @@ Spring Cloud Gateway 统一鉴权也采用这种方式，网关与服务的鉴�
 
 ### 9、SSO 与 OAuth2 插件
 
-- **SSO**：`sa-token-sso` 提供同域、跨域共享 Redis、跨域独立 Redis 三种模式，接入代码见 [Spring SSO 接入](./11_single_sign_on)
-- **OAuth2**：`sa-token-oauth2` 可搭建简单的 OAuth2 授权服务；需要标准 OIDC、与第三方 IdP 互通时，优先用 Spring Authorization Server 或 Keycloak
+- **SSO**：`sa-token-sso` 提供同域、跨域共享 Redis、跨域独立 Redis 三种模式，接入代码见[下一节](#三、sa-token-sso-接入)
+- **OAuth2**：`sa-token-oauth2` 可搭建简单的 OAuth2 授权服务；需要标准 OIDC、与第三方 IdP 互通时，优先用 [Spring Authorization Server](./13_authorization_server) 或 Keycloak（见 [OIDC 与 Keycloak](./12_oidc_keycloak)）
 
 ---
 
-## 三、Apache Shiro
+## 三、Sa-Token SSO 接入
+
+Sa-Token 本身的依赖与配置见上一节，SSO 原理见 [单点登录](/security/4_sso)。`sa-token-sso` 提供三种模式：
+
+| 模式 | 场景 | ticket 校验方式 |
+|------|------|----------------|
+| 模式一 | 同一顶级域名（共享 Cookie） | 不需要 ticket，共享 Redis 会话 |
+| 模式二 | 跨域，各系统可连同一个 Redis | Client 直接读 Redis 校验 ticket |
+| 模式三 | 跨域，且 Client 不能连认证中心的 Redis | Client 通过 HTTP 调认证中心校验 ticket（`is-http: true`） |
+
+### 1、依赖
+
+```xml
+<!-- 版本由 sa-token-bom 统一管理，见第二节「依赖」 -->
+<dependency>
+    <groupId>cn.dev33</groupId>
+    <artifactId>sa-token-spring-boot4-starter</artifactId>
+</dependency>
+<dependency>
+    <groupId>cn.dev33</groupId>
+    <artifactId>sa-token-sso</artifactId>
+</dependency>
+<dependency>
+    <groupId>cn.dev33</groupId>
+    <artifactId>sa-token-redis-template</artifactId>
+</dependency>
+<dependency>
+    <groupId>org.apache.commons</groupId>
+    <artifactId>commons-pool2</artifactId>
+</dependency>
+```
+
+### 2、认证中心（SSO Server）
+
+认证中心 `application.yml`：
+
+```yaml
+sa-token:
+  sso-server:
+    ticket-timeout: 300                  # ticket 有效期（秒）
+    clients:
+      order-web:                         # 逐个登记接入的子系统
+        client: order-web
+        allow-url: https://order.example.com/sso/login   # 回调白名单，生产环境禁止写 *
+        secret-key: ${SSO_ORDER_WEB_SECRET}               # 参数签名密钥，与子系统一致
+```
+
+```java
+@RestController
+@RequiredArgsConstructor
+public class SsoServerController {
+
+    private final UserService userService;
+    private final PasswordEncoder passwordEncoder;
+
+    // 统一处理 /sso/auth（授权）、/sso/doLogin（登录）、/sso/signout（单点注销）等端点
+    @RequestMapping("/sso/*")
+    public Object ssoRequest() {
+        return SaSsoServerProcessor.instance.dister();
+    }
+
+    @Autowired
+    private void configSso(SaSsoServerTemplate ssoServerTemplate) {
+        // 未登录时返回登录页（前后端分离时返回 JSON，由前端跳转）
+        ssoServerTemplate.strategy.notLoginView = () -> new ModelAndView("sso-login");
+        // 账号密码校验
+        ssoServerTemplate.strategy.doLoginHandle = (name, pwd) -> {
+            User user = userService.findByUsername(name);
+            if (user == null || !passwordEncoder.matches(pwd, user.getPasswordHash())) {
+                return SaResult.error("用户名或密码错误");
+            }
+            StpUtil.login(user.getId());
+            return SaResult.ok().setData(StpUtil.getTokenValue());
+        };
+    }
+}
+```
+
+### 3、业务子系统（SSO Client）
+
+子系统 `application.yml`：
+
+```yaml
+sa-token:
+  sso-client:
+    client: order-web
+    server-url: https://sso.example.com   # 认证中心地址
+    secret-key: ${SSO_ORDER_WEB_SECRET}
+    # is-http: true                       # 模式三：不连认证中心的 Redis，改为 HTTP 校验 ticket
+```
+
+```java
+@RestController
+public class SsoClientController {
+
+    // 统一处理 /sso/login（跳转认证中心 / ticket 换登录态）、/sso/logout（单点注销）、/sso/pushC（接收推送）
+    @RequestMapping("/sso/*")
+    public Object ssoRequest() {
+        return SaSsoClientProcessor.instance.dister();
+    }
+}
+```
+
+两个 yml 分别属于两个独立应用，不能合并到同一个文件中（同一 YAML 文件里出现两次顶层 `sa-token:` 键是非法的）。
+
+---
+
+## 四、Apache Shiro
 
 ### 1、版本现状
 
@@ -349,7 +456,7 @@ public class ShiroConfig {
 
 ---
 
-## 四、并存与迁移
+## 五、并存与迁移
 
 ### 1、不要叠加两个安全框架
 
@@ -377,7 +484,7 @@ public class ShiroConfig {
 
 ---
 
-## 五、选型建议
+## 六、选型建议
 
 | 场景 | 推荐 |
 |------|------|
@@ -396,14 +503,15 @@ public class ShiroConfig {
 - Sa-Token 注解鉴权依赖 `SaInterceptor`，不注册拦截器注解不生效；`StpInterface` 每次鉴权都会回调，要读缓存
 - 鉴权异常统一映射：`NotLoginException` → 401，`NotPermissionException` / `NotRoleException` → 403
 - 封禁不等于踢下线，封禁后要 `kickout`；WebFlux 用 reactor starter + `SaReactorFilter`
+- Sa-Token SSO 按「同域 / 跨域同 Redis / 跨域 HTTP 校验」选模式，`allow-url` 必须是白名单
 - Shiro 接入只需声明 `Realm` 与 `ShiroFilterChainDefinition`，密码比对交给 `CredentialsMatcher`
 - 一个应用只用一个安全框架；Shiro 迁移 Spring Security 按「Realm → UserDetailsService / AuthorizationManager」映射，密码用 `DelegatingPasswordEncoder` 平滑过渡
 
 ## 参考资料
 
-- Sa-Token 官方文档：[https://sa-token.com/doc.html](https://sa-token.com/doc.html)
+- Sa-Token 官方文档（含 SSO）：[https://sa-token.com/doc.html](https://sa-token.com/doc.html)
 - Apache Shiro：[https://shiro.apache.org/documentation.html](https://shiro.apache.org/documentation.html)
 - Apache Shiro 3.0.0 发布说明：[https://shiro.apache.org/blog/2026/06/apache-shiro-300-released.html](https://shiro.apache.org/blog/2026/06/apache-shiro-300-released.html)
 - Spring Security：[https://docs.spring.io/spring-security/reference/](https://docs.spring.io/spring-security/reference/)
 
-> 下一篇：[Spring SSO 接入](./11_single_sign_on) —— LDAP、CAS、SAML2、OIDC、Keycloak 与自建授权服务器的 Spring 接入配置。
+> 下一篇：[SSO 协议接入：LDAP、CAS 与 SAML2](./11_sso_protocols) —— 接入方式速览、LDAP 统一账号认证、CAS Client 接入、SAML2 SP 与 metadata

@@ -231,7 +231,7 @@ service:
 - `memory_limiter` 放在处理器链的第一位，内存接近上限时拒绝新数据，避免 Collector 被 OOMKill
 - 应用输出的 JSON 原样作为日志正文（body）存入 Loki，查询时用 `| json` 解析；Loki 把 `service.name`、`k8s.namespace.name` 等资源属性转为索引标签 `service_name`、`k8s_namespace_name`（点号替换为下划线），其余属性存为结构化元数据
 - 向 Loki 发送日志请使用 `otlp_http` exporter 并指向 `/otlp` 路径，这是 Loki 3 推荐的原生 OTLP 接入方式
-- 组件名采用 Collector 的 snake_case 新名（`file_log`、`k8s_attributes`、`otlp_http`），旧名 `filelog`、`k8sattributes`、`otlphttp` 作为弃用别名仍可用，见 [OpenTelemetry](./5_opentelemetry)
+- 组件名采用 Collector 的 snake_case 新名（`file_log`、`k8s_attributes`、`otlp_http`），旧名 `filelog`、`k8sattributes`、`otlphttp` 作为弃用别名仍可用，见 [OpenTelemetry](./7_opentelemetry)
 
 ### 4、Fluent Bit 采集配置
 
@@ -354,7 +354,7 @@ quantile_over_time(0.99, {service_name="order-service"} | json | __error__="" | 
 
 - `rate` / `count_over_time` 统计日志条数，`unwrap` 把字段值提取为样本做数值聚合
 - 指标查询要扫描时间窗口内的全部匹配日志，范围越大越慢；**长期看板应基于 Micrometer 指标**，日志指标只用于临时分析或没有对应指标的场景
-- 这类查询可以写进 Loki ruler 作为日志告警规则，告警的设计与路由见 [告警体系](./4_alerting)
+- 这类查询可以写进 Loki ruler 作为日志告警规则，告警的设计与路由见 [Alertmanager 路由与通知](./5_alertmanager)
 
 ---
 

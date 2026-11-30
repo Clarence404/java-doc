@@ -216,7 +216,7 @@ public SkuDetail getSku(long skuId) {
 **测试**：
 
 - 单元测试：对 TTL 工具方法采样 1 万次，断言最大值与最小值之差不小于 500 秒
-- 压测增加"冷缓存"场景：压测开始前 `FLUSHDB` 测试集群，以大促峰值流量冲击，验证数据库连接池和限流是否兜得住（见 [性能测试](/testing/7_performance_test)）
+- 压测增加"冷缓存"场景：压测开始前 `FLUSHDB` 测试集群，以大促峰值流量冲击，验证数据库连接池和限流是否兜得住（见 [性能测试](/testing/12_performance_test)）
 
 ---
 

@@ -266,17 +266,17 @@ Spring Boot 4 的三个 OAuth starter（旧名 `spring-boot-starter-oauth2-*` �
 
 ### 1、客户端：登录与调用下游 API
 
-客户端只需在 `spring.security.oauth2.client` 下按用途配多个 `registration`（用户登录用 `authorization_code`、服务间调用用 `client_credentials`），`provider` 只配 `issuer-uri` 即可自动发现各端点；过滤器链开启 `oauth2Login()` / `oauth2Client()`，调下游时给 `RestClient` 加 `OAuth2ClientHttpRequestInterceptor` 自动获取、缓存、刷新令牌。公共客户端自动启用 PKCE，机密客户端可显式要求。完整配置、HTTP Interface 写法与无请求上下文时的注意点见 [Spring SSO 接入 · OIDC Client 与资源服务器](/spring/11_single_sign_on#五、oidc-client-与资源服务器)。
+客户端只需在 `spring.security.oauth2.client` 下按用途配多个 `registration`（用户登录用 `authorization_code`、服务间调用用 `client_credentials`），`provider` 只配 `issuer-uri` 即可自动发现各端点；过滤器链开启 `oauth2Login()` / `oauth2Client()`，调下游时给 `RestClient` 加 `OAuth2ClientHttpRequestInterceptor` 自动获取、缓存、刷新令牌。公共客户端自动启用 PKCE，机密客户端可显式要求。完整配置、HTTP Interface 写法与无请求上下文时的注意点见 [OIDC 与 Keycloak · OIDC Client 与资源服务器](/spring/12_oidc_keycloak#一、oidc-client-与资源服务器)。
 
 ### 2、资源服务器
 
 资源服务器只需 `oauth2ResourceServer(rs -> rs.jwt(...))` 加几项配置：`jwt.issuer-uri` 自动发现 JWK Set 并校验 `iss`，`jwt.audiences` 校验 `aud`；不透明令牌改配 `opaquetoken.introspection-uri` / `client-id` / `client-secret` 走第七节的 Introspection。默认把 `scope` claim 映射成 `SCOPE_xxx` 权限。
 
-完整的依赖、过滤器链与 claims 到权限的映射见 [Spring Security](/spring/9_security#四、jwt-认证-oauth2-resource-server-推荐)，按 RFC 8725 逐项校验（算法白名单、`typ=at+jwt`、吊销）见 [JWT 令牌机制](./1_jwt#五、校验清单与-spring-security-实现)，Keycloak 角色映射、网关作为资源服务器的写法见 [Spring SSO 接入](/spring/11_single_sign_on)。
+完整的依赖、过滤器链与 claims 到权限的映射见 [Spring Security](/spring/9_security#四、jwt-认证-oauth2-resource-server-推荐)，按 RFC 8725 逐项校验（算法白名单、`typ=at+jwt`、吊销）见 [JWT 令牌机制](./1_jwt#五、校验清单与-spring-security-实现)，Keycloak 角色映射、网关作为资源服务器的写法见 [OIDC 与 Keycloak](/spring/12_oidc_keycloak)。
 
 ### 3、授权服务器
 
-Spring Authorization Server 自 **Spring Security 7.0 起并入 Spring Security 主项目**，坐标为 `org.springframework.security:spring-security-oauth2-authorization-server`，版本跟随 Spring Security；授权码模式默认要求 PKCE。开发环境用 `spring.security.oauth2.authorizationserver.client.*` 属性就能注册客户端，由 Boot 自动配置协议端点过滤器链、表单登录和内存版客户端存储，适合本地联调。生产环境需要两条过滤器链、JDBC 持久化客户端与授权记录、固定并轮换签名密钥，完整代码见 [Spring SSO 接入：Spring Authorization Server 实战](/spring/11_single_sign_on#七、spring-authorization-server-实战)。
+Spring Authorization Server 自 **Spring Security 7.0 起并入 Spring Security 主项目**，坐标为 `org.springframework.security:spring-security-oauth2-authorization-server`，版本跟随 Spring Security；授权码模式默认要求 PKCE。开发环境用 `spring.security.oauth2.authorizationserver.client.*` 属性就能注册客户端，由 Boot 自动配置协议端点过滤器链、表单登录和内存版客户端存储，适合本地联调。生产环境需要两条过滤器链、JDBC 持久化客户端与授权记录、固定并轮换签名密钥，完整代码见 [Spring SSO 接入：Spring Authorization Server 实战](/spring/13_authorization_server)。
 
 ---
 

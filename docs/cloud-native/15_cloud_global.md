@@ -88,7 +88,7 @@ ElastiCache 的 Valkey 是 Redis 改为非开源许可后由 Linux 基金会维�
 | **Systems Manager** | 批量管理 EC2，Parameter Store 可存放配置 |
 
 ::: warning X-Ray SDK 已进入维护期
-X-Ray SDK 和 Daemon 从 2026 年 2 月 25 日起只修安全问题，2027 年 2 月 25 日停止支持。X-Ray 服务本身继续可用，但应用侧埋点应改用 OpenTelemetry：Java 应用挂载 ADOT（AWS Distro for OpenTelemetry）Java Agent，或启用 CloudWatch Application Signals。通用的链路追踪和 OTel 接入见 [链路追踪](/observability/3_tracing) 与 [OpenTelemetry](/observability/5_opentelemetry)。
+X-Ray SDK 和 Daemon 从 2026 年 2 月 25 日起只修安全问题，2027 年 2 月 25 日停止支持。X-Ray 服务本身继续可用，但应用侧埋点应改用 OpenTelemetry：Java 应用挂载 ADOT（AWS Distro for OpenTelemetry）Java Agent，或启用 CloudWatch Application Signals。通用的链路追踪和 OTel 接入见 [链路追踪](/observability/3_tracing) 与 [OpenTelemetry](/observability/7_opentelemetry)。
 :::
 
 ### 6、安全

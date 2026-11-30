@@ -429,7 +429,7 @@ jobs:
 |------|------|------|
 | Mock 服务 | `npx @stoplight/prism-cli mock api/openapi.yaml` | 按规范里的 `examples` 返回响应，前端不必等后端 |
 | 请求校验代理 | `prism proxy` 模式 | 校验真实请求和响应是否符合规范，适合联调环境 |
-| 契约测试 | Spring Cloud Contract、Pact | 消费方驱动的契约测试，见 [契约测试](/testing/6_contract_test) |
+| 契约测试 | Spring Cloud Contract、Pact | 消费方驱动的契约测试，见 [契约测试](/testing/9_contract_test) |
 | 网关导入 | 把规范导入 API 网关或开放平台 | 自动生成路由、限流和计费配置 |
 | 变更日志 | `oasdiff changelog base.yaml revision.yaml` | 根据两版规范生成面向调用方的变更说明 |
 

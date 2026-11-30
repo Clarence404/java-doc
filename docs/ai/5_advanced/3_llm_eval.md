@@ -196,11 +196,11 @@ Prompt 和回答原文对排障和评估集回流很有价值，但体积大且�
 
 ### 3、OpenTelemetry GenAI 语义约定
 
-OpenTelemetry 为大模型调用定义了 GenAI 语义约定（属性如 `gen_ai.operation.name`、`gen_ai.request.model`、`gen_ai.usage.input_tokens`），让不同框架、不同可观测后端的数据可以统一查询。该约定目前仍处于 Development（实验性）状态，属性名仍可能调整，接入时以所用版本的官方页面为准；Prompt 与回答内容的采集在约定中是可选的，默认不开启。OpenTelemetry 的通用接入见 [OpenTelemetry](/observability/5_opentelemetry)。
+OpenTelemetry 为大模型调用定义了 GenAI 语义约定（属性如 `gen_ai.operation.name`、`gen_ai.request.model`、`gen_ai.usage.input_tokens`），让不同框架、不同可观测后端的数据可以统一查询。该约定目前仍处于 Development（实验性）状态，属性名仍可能调整，接入时以所用版本的官方页面为准；Prompt 与回答内容的采集在约定中是可选的，默认不开启。OpenTelemetry 的通用接入见 [OpenTelemetry](/observability/7_opentelemetry)。
 
 ### 4、线上质量信号
 
-离线评估只能覆盖已知问题，线上要靠信号发现未知问题：点赞点踩、重新生成、转人工、用户在回答后立刻改写问题、护栏拦截率、结构化输出解析失败率、「没有找到」比例。这些指标按 Prompt 版本和模型分组看，配合 [告警](/observability/4_alerting) 发现突变；也可以对采样的线上流量异步跑 Judge 打分，作为趋势指标。
+离线评估只能覆盖已知问题，线上要靠信号发现未知问题：点赞点踩、重新生成、转人工、用户在回答后立刻改写问题、护栏拦截率、结构化输出解析失败率、「没有找到」比例。这些指标按 Prompt 版本和模型分组看，配合 [告警](/observability/4_alert_rules) 发现突变；也可以对采样的线上流量异步跑 Judge 打分，作为趋势指标。
 
 ---
 

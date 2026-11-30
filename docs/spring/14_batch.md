@@ -433,7 +433,7 @@ public JdbcPagingItemReader<OrderRow> orderReader(DataSource dataSource,
 - **游标读取**（`JdbcCursorItemReader`）：一条长连接流式读取，单线程性能最好；不是线程安全的，长时间占用连接
 - MySQL 游标读取要设置 `fetchSize(Integer.MIN_VALUE)` 或开启 `useCursorFetch=true`，否则驱动会把结果集全部加载到内存
 
-IO 密集的 Worker 可以使用虚拟线程执行器，原理与注意事项见 [虚拟线程](/java/30_topic_virtual_thread)；远程分块 / 分区基于 Spring Integration 的消息通道，见 [Spring Integration](./13_integration)。
+IO 密集的 Worker 可以使用虚拟线程执行器，原理与注意事项见 [虚拟线程](/java/30_topic_virtual_thread)；远程分块 / 分区基于 Spring Integration 的消息通道，见 [Spring Integration](./15_integration)。
 
 ---
 
@@ -498,4 +498,4 @@ JobInstance 机制本身就能防止同一业务参数被重复执行成功，�
 - Spring Batch 6.0 迁移指南：[https://github.com/spring-projects/spring-batch/wiki/Spring-Batch-6.0-Migration-Guide](https://github.com/spring-projects/spring-batch/wiki/Spring-Batch-6.0-Migration-Guide)
 - Spring Boot 中的 Spring Batch：[https://docs.spring.io/spring-boot/reference/io/spring-batch.html](https://docs.spring.io/spring-boot/reference/io/spring-batch.html)
 
-> 下一篇：[Spring Integration](./13_integration) —— 用消息通道和企业集成模式连接文件、HTTP、MQ 等外部系统，并与 Apache Camel 对比。
+> 下一篇：[Spring Integration](./15_integration) —— EIP 概念、Channel、Java DSL 文件与 HTTP 流、错误处理、Stream / Camel 对比

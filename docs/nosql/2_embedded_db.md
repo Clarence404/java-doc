@@ -108,7 +108,7 @@ H2 是纯 Java 的嵌入式数据库，支持内存模式（`jdbc:h2:mem:testdb`
 - 从 1.4 升到 2.x 时关键字变多，`VALUE`、`USER` 等列名会直接报错，要加 `NON_KEYWORDS=VALUE,USER`；2.x 的文件格式与 1.4 不兼容，文件库需要导出再导入
 - 为了让 H2 通过而在 Flyway 里维护两套 SQL，等于在测一个生产不存在的数据库
 
-**何时改用 Testcontainers**：一旦 SQL 用到目标库的特有语法、要测锁和事务行为，或者团队开始为 H2 改写 SQL，就该换成真实数据库容器。理由与做法见 [集成测试](/testing/3_integration_test#二、依赖怎么替代-三种方式) 和 [Testcontainers](/testing/5_testcontainers#一、为什么用真实容器)。
+**何时改用 Testcontainers**：一旦 SQL 用到目标库的特有语法、要测锁和事务行为，或者团队开始为 H2 改写 SQL，就该换成真实数据库容器。理由与做法见 [集成测试](/testing/6_integration_test#二、依赖怎么替代-三种方式) 和 [Testcontainers](/testing/7_testcontainers#一、为什么用真实容器)。
 
 ---
 

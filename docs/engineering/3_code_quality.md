@@ -4,7 +4,7 @@ description: Spotless、Checkstyle、SpotBugs / PMD、ArchUnit、JaCoCo、Sonar 
 
 # 代码质量
 
-> 前置阅读：[构建工具](./1_build_tools)、[单元测试](/testing/1_unit_test)
+> 前置阅读：[构建工具](./1_build_tools)、[JUnit 6 与参数化测试](/testing/1_junit)
 
 代码质量门禁用自动化工具在合并前拦住格式、规范、缺陷与架构问题。本篇讲 Spotless、Checkstyle、SpotBugs / PMD、ArchUnit、JaCoCo 与 Sonar 门禁，基线为 JDK 21。
 

@@ -368,7 +368,7 @@ Boot 4 的变化：
 
 **常见坑**：用 `@Container` 静态字段时，测试类结束容器就停了，但缓存的 Spring 容器还在，下一个测试类会连到已停止的容器。
 
-→ 详见 [Spring Boot 测试](/spring-boot/10_testing#五、testcontainers-集成)、[Testcontainers](/testing/5_testcontainers)
+→ 详见 [Spring Boot 测试](/spring-boot/10_testing#五、testcontainers-集成)、[Testcontainers](/testing/7_testcontainers)
 
 ### Q31：测试方法上的 `@Transactional` 什么时候不会回滚？
 

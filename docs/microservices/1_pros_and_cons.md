@@ -105,7 +105,7 @@ description: 架构演进、集群与分布式、微服务定义与原则、与 
 | **数据一致性** | 跨服务操作无法用本地事务保证 | Saga、本地消息表、Outbox 等最终一致性方案（见 [分布式事务](/distributed/5_transaction)） |
 | **调用链排障** | 一个请求经过多个服务，定位慢点和错误点困难 | 基于 OpenTelemetry / SkyWalking 的链路追踪（见 [链路追踪](/observability/3_tracing)） |
 | **运维复杂度** | 几十上百个服务的部署、配置、扩缩容、监控 | 容器化与 Kubernetes、CI/CD、配置中心 |
-| **测试困难** | 端到端测试需要拉起多个服务，接口变更容易破坏调用方 | 消费者驱动契约测试（Spring Cloud Contract、Pact），见 [契约测试](/testing/6_contract_test) |
+| **测试困难** | 端到端测试需要拉起多个服务，接口变更容易破坏调用方 | 消费者驱动契约测试（Spring Cloud Contract、Pact），见 [契约测试](/testing/9_contract_test) |
 | **接口演进** | 服务间接口变更必须兼容存量调用方 | 向后兼容的字段演进、接口版本号、灰度发布 |
 
 **故障隔离不是拆分天然带来的**：同步调用链上的下游变慢，会占满上游线程池并逐级传导，形成雪崩。每个远程调用都要设超时，重试有上限且只用于幂等操作（见 [超时、重试与隔离](/high-avail/4_timeout_retry_bulkhead)），配好熔断与降级（见 [熔断](/high-avail/5_circuit_breaking)），非核心链路改成异步消息。

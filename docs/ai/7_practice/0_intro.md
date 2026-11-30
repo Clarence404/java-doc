@@ -67,7 +67,7 @@ git diff ch01-done -- src/main       # 卡住了再对照参考答案
 | 7 [售后 Agent 与人工确认](./7_agent) | 多步售后循环与刹车、只读工具直接执行、写操作页面确认、结果写回记忆 | [AI Agent 智能体](../5_advanced/0_agent) |
 | 8 [把商城能力做成 MCP Server](./8_mcp) | 同进程 Streamable HTTP、只读工具与知识检索、写操作只提议回页面确认、令牌与次数、外部工具白名单 | [MCP 协议](../5_advanced/1_mcp) |
 | 9 [评估与上线](./9_eval_launch) | 回归评测集与 CI 门禁、Token 用量与预算、限流熔断降级、监控与 traceId、提示注入过滤、上线检查清单 | [LLM 应用评估与上线](../5_advanced/3_llm_eval) |
-| 10 [生产化：共享状态与监控落地](./10_production) | 限流、并发名额、Token 账、待确认操作、会话锁放进 Redis（Lua 原子脚本、`SET NX PX` 抢占、比较再删除），Redis 出错时放行或拒绝，契约与多实例测试，Prometheus + Grafana 跑起来、告警单元测试 | [分布式锁](/distributed/4_lock)、[告警体系](/observability/4_alerting) |
+| 10 [生产化：共享状态与监控落地](./10_production) | 限流、并发名额、Token 账、待确认操作、会话锁放进 Redis（Lua 原子脚本、`SET NX PX` 抢占、比较再删除），Redis 出错时放行或拒绝，契约与多实例测试，Prometheus + Grafana 跑起来、告警单元测试 | [分布式锁](/distributed/4_lock)、[Prometheus 告警规则](/observability/4_alert_rules) |
 
 全部 10 章均已完成；原理文章讲「是什么、为什么」，本系列只讲在这个项目里怎么落地、踩了哪些坑。
 
@@ -85,7 +85,7 @@ git diff ch01-done -- src/main       # 卡住了再对照参考答案
 | 录制回放 | 用真实模型跑一次，把请求与响应录下来存成文件，之后回放 | 依赖模型输出格式的逻辑（如结构化输出、工具调用参数解析），不用每次调模型 | 从结构化输出、工具调用的章节开始引入 |
 | 真模型集成测试 | Testcontainers 起真实 Ollama、拉小模型，走一遍 HTTP 接口 | 配置、序列化、流式链路真的能通；只断言「有中文回答」「以 done 结束」这类稳定事实 | 第 1 章起，`*IT`，没有 Docker 时自动跳过 |
 
-三层都只回答「代码对不对」，回答**好不好**要靠评估集：一批带标准答案或评分规则的问题，每次改 Prompt、换模型都跑一遍并和基线比较，第 9 章接入。评估方法本身见 [LLM 应用评估与上线](../5_advanced/3_llm_eval)，Testcontainers 的用法见 [Testcontainers](/testing/5_testcontainers)。
+三层都只回答「代码对不对」，回答**好不好**要靠评估集：一批带标准答案或评分规则的问题，每次改 Prompt、换模型都跑一遍并和基线比较，第 9 章接入。评估方法本身见 [LLM 应用评估与上线](../5_advanced/3_llm_eval)，Testcontainers 的用法见 [Testcontainers](/testing/7_testcontainers)。
 
 ---
 

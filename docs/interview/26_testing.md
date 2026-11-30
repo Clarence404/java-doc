@@ -32,7 +32,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 
 **常见坑**：测私有方法、过度断言无关字段、捕获异常后什么都不做，测试看着绿其实没验证
 
-→ 详见 [单元测试](/testing/1_unit_test#五、好的单元测试长什么样)
+→ 详见 [JUnit 6 与参数化测试](/testing/1_junit#四、好的单元测试长什么样)
 
 ### Q3：覆盖率 100% 能说明测试充分吗？
 
@@ -45,7 +45,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 
 **常见坑**：把覆盖率或杀死率设成团队 KPI，结果大家补没有断言的测试凑数
 
-→ 详见 [单元测试](/testing/1_unit_test#八、覆盖率与变异测试)
+→ 详见 [JUnit 6 与参数化测试](/testing/1_junit#五、覆盖率与变异测试)
 
 ## 二、Mock 与测试替身
 
@@ -63,7 +63,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 - 实用规则：**查询打桩，命令验证**，对查询方法 `verify` 只会把测试绑死在实现上
 - Spy 打桩用 `doReturn`，`when(spy.m())` 会先真实执行一次
 
-→ 详见 [Mock 测试](/testing/2_mock#_1、五种替身)
+→ 详见 [测试替身与 Mockito 基础](/testing/3_mockito#_1、五种替身)
 
 ### Q5：什么时候不该用 Mock？
 
@@ -76,7 +76,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 
 **常见坑**：一个测试里五六个 `when`、Mock 返回 Mock、重构不改行为却大面积变红，都是过度 Mock 的信号
 
-→ 详见 [Mock 测试](/testing/2_mock#八、fake-与「什么时候不要-mock」)
+→ 详见 [Mockito 进阶](/testing/4_mockito_advanced#一、fake-与「什么时候不要-mock」)
 
 ### Q6：为什么说 `mockStatic` / `mockConstruction` 是坏味道？
 
@@ -88,7 +88,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 - 时间别 Mock `LocalDateTime.now()`，注入 `Clock`
 - 合理用途只有一个：给遗留代码先加护栏，锁住行为后重构，再删掉这些 Mock
 
-→ 详见 [Mock 测试](/testing/2_mock#_3、为什么是坏味道)
+→ 详见 [Mockito 进阶](/testing/4_mockito_advanced#_3、为什么是坏味道)
 
 ### Q7：`@MockitoBean` 和 `@Mock` 有什么区别？为什么它会拖慢测试？
 
@@ -101,7 +101,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 
 **常见坑**：同一个 Bean 在不同测试类里的 Mock 字段名不一致，也会被当成不同上下文
 
-→ 详见 [Spring Boot 测试](/spring-boot/10_testing#_3、为什么-mockitobean-会拖慢测试)、[Mock 测试 · Spring 中的 Mock](/testing/2_mock#十二、spring-中的-mock)
+→ 详见 [Spring Boot 测试](/spring-boot/10_testing#_3、为什么-mockitobean-会拖慢测试)、[Mockito 进阶 · Spring 中的 Mock](/testing/4_mockito_advanced#四、spring-中的-mock)
 
 ## 三、集成与契约测试
 
@@ -118,7 +118,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 - H2 还会让团队刻意回避数据库特性（`jsonb`、`SKIP LOCKED`），甚至写两套方言
 - 速度问题用单例容器 + Spring 上下文缓存解决
 
-→ 详见 [集成测试](/testing/3_integration_test#二、依赖怎么替代-三种方式)
+→ 详见 [集成测试](/testing/6_integration_test#二、依赖怎么替代-三种方式)
 
 ### Q9：Flaky 测试是什么？怎么治理？
 
@@ -130,7 +130,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 - 固定端口、时区：一律随机端口，构建里固定时区
 - 发现与隔离：`rerunFailingTestsCount` 只用来识别 Flaky，确认后打 `@Tag("flaky")` 移出主流水线并指定负责人和期限
 
-→ 详见 [集成测试](/testing/3_integration_test#五、flaky-测试治理)
+→ 详见 [集成测试](/testing/6_integration_test#五、flaky-测试治理)
 
 ### Q10：Maven 的 Surefire 和 Failsafe 有什么区别？
 
@@ -141,7 +141,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 - Failsafe 在 `package` 之后运行，可以测打好的 jar，且保证清理阶段一定执行
 - 两类报告分开输出，CI 里能分别统计耗时和失败
 
-→ 详见 [集成测试](/testing/3_integration_test#_1、为什么要两个插件)
+→ 详见 [集成测试](/testing/6_integration_test#_1、为什么要两个插件)
 
 ### Q11：什么是消费者驱动契约？Spring Cloud Contract 和 Pact 怎么选？
 
@@ -153,7 +153,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 - Pact：契约由消费者测试生成，发到 Pact Broker，多语言，自带 can-i-deploy（部署前检查两个版本能否一起上线）
 - 选型：纯 JVM 且已在用 SCC 就继续；多语言或新引入优先 Pact；外部客户调用改用 OpenAPI + 破坏性变更检查
 
-→ 详见 [契约测试](/testing/6_contract_test#五、两者怎么选)
+→ 详见 [契约测试](/testing/9_contract_test#三、两者怎么选)
 
 ## 四、TDD 与性能测试
 
@@ -169,7 +169,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 
 **常见坑**：步子太大长时间红着，或测实现细节导致每次重构都改一堆测试
 
-→ 详见 [TDD 测试驱动开发](/testing/4_tdd#五、什么时候用-tdd)
+→ 详见 [TDD 测试驱动开发](/testing/5_tdd#五、什么时候用-tdd)
 
 ### Q13：负载测试、压力测试、浸泡测试有什么区别？
 
@@ -184,7 +184,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 - 先跑冒烟（1–5 个虚拟用户），把脚本和数据问题挡在大压测之前
 - 容量点不是崩溃点，而是「P99 达标且 CPU ≤ 70%」时的负载
 
-→ 详见 [性能测试](/testing/7_performance_test#一、六类性能测试)
+→ 详见 [性能测试](/testing/12_performance_test#一、六类性能测试)
 
 ### Q14：开放模型和闭合模型有什么区别？什么是协调遗漏？
 
@@ -196,7 +196,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 - 看 P95 / P99 不看平均值；k6 出现 `dropped_iterations` 说明负载没打足，结果不能用
 - wrk 是闭合模型，wrk2 用 `-R` 固定速率并修正延迟
 
-→ 详见 [性能测试](/testing/7_performance_test#_1、协调遗漏)
+→ 详见 [性能测试](/testing/12_performance_test#_1、协调遗漏)
 
 ## 五、接口自动化与端到端测试
 
@@ -211,7 +211,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 
 **常见坑**：用 E2E 穷举业务分支，套件又慢又天天红，最后没人看结果。
 
-→ 详见 [接口自动化与端到端测试](/testing/8_api_e2e_test#_2、和集成测试、契约测试的边界)
+→ 详见 [接口自动化与端到端测试](/testing/15_api_e2e_test#_2、和集成测试、契约测试的边界)
 
 ### Q16：E2E 测试怎么写才稳定？
 
@@ -223,7 +223,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 - 每个用例独立的 `BrowserContext`（相当于一个干净的浏览器会话），Cookie 互不影响
 - 开启 tracing，失败时能逐步回看 DOM、截图和网络请求
 
-→ 详见 [接口自动化与端到端测试](/testing/8_api_e2e_test#四、端到端测试-playwright-for-java)
+→ 详见 [接口自动化与端到端测试](/testing/15_api_e2e_test#四、端到端测试-playwright-for-java)
 
 ### Q17：多人共用的测试环境里，自动化测试的数据怎么准备和清理？
 
@@ -235,7 +235,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 - 断言「列表里有我刚建的那条」，不断言「列表总数是 10」
 - 第三方支付、短信用 WireMock 替身，时间相关逻辑靠调短配置或测试接口触发，不靠 sleep
 
-→ 详见 [接口自动化与端到端测试](/testing/8_api_e2e_test#_2、数据准备与清理)
+→ 详见 [接口自动化与端到端测试](/testing/15_api_e2e_test#_2、数据准备与清理)
 
 ### Q18：接口和 E2E 测试在 CI/CD 里怎么分层执行？失败重试可以开吗？
 
@@ -250,4 +250,4 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 - 只对接口和 E2E 开重试（如 Failsafe `rerunFailingTestsCount`），它会把重跑才通过的用例标成 Flake
 - 有副作用的用例重试前确认幂等，否则第一次超时但成功，重试会再下一单
 
-→ 详见 [接口自动化与端到端测试](/testing/8_api_e2e_test#六、接入-ci-cd)
+→ 详见 [接口自动化与端到端测试](/testing/15_api_e2e_test#六、接入-ci-cd)

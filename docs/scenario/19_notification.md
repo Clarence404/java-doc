@@ -433,7 +433,7 @@ CREATE TABLE user_notify_pref (
 - 指标标签控制基数：按服务商、渠道、模板打标签可以，**不能按用户 ID 打标签**，指标设计见 [指标](/observability/2_metrics)
 - notifyId 贯穿接入、编排、发送、回执的全部日志，并与业务方的 traceId 关联，链路追踪见 [链路追踪](/observability/3_tracing)
 - 给客服提供「按手机号或用户查最近通知」的工具，能看到每条消息停在哪个状态、为什么被过滤，「我没收到验证码」这类问题大部分能当场定位
-- 告警规则：验证码送达率、P0 队列积压、单个服务商错误率三项要分钟级告警，告警设计见 [告警](/observability/4_alerting)
+- 告警规则：验证码送达率、P0 队列积压、单个服务商错误率三项要分钟级告警，告警设计见 [告警](/observability/4_alert_rules)
 
 ---
 

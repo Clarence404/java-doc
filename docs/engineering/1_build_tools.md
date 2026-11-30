@@ -281,7 +281,7 @@ mvnd 适合本地反复构建的大型多模块工程；CI 每次都是全新环
 ./mvnw verify -Dit.test='PaymentEventListenerIT#duplicateEventIsHarmless'   # 只跑一个集成测试方法
 ```
 
-`-Dit.test` 是 failsafe 的过滤参数，surefire 对应的是 `-Dtest`；只用 `-Dit.test` 时仍会跑全部单元测试，想只跑这一个 IT 再加 `-DskipUTs=true`。Gradle 没有 failsafe，对应做法是用 [JVM Test Suite 插件](https://docs.gradle.org/current/userguide/jvm_test_suite_plugin.html) 声明一个 `integrationTest` 套件（源码放 `src/integrationTest/java`），再让 `check` 依赖它。单元测试与集成测试的边界、命名约定见 [集成测试 · 为什么要两个插件](/testing/3_integration_test#_1、为什么要两个插件)。
+`-Dit.test` 是 failsafe 的过滤参数，surefire 对应的是 `-Dtest`；只用 `-Dit.test` 时仍会跑全部单元测试，想只跑这一个 IT 再加 `-DskipUTs=true`。Gradle 没有 failsafe，对应做法是用 [JVM Test Suite 插件](https://docs.gradle.org/current/userguide/jvm_test_suite_plugin.html) 声明一个 `integrationTest` 套件（源码放 `src/integrationTest/java`），再让 `check` 依赖它。单元测试与集成测试的边界、命名约定见 [集成测试 · 为什么要两个插件](/testing/6_integration_test#_1、为什么要两个插件)。
 
 ### 4、Spring Boot 的 Maven 配置
 

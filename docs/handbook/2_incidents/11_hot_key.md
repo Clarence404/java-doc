@@ -236,7 +236,7 @@ public SkuBrief getBrief(long skuId) {
 - 缓存 Value 按使用场景拆分，高频读的 key 控制在 1KB 以内
 - Redis 超时后不在应用层盲目重试，避免放大
 
-**测试**：压测数据按 Zipf 分布生成，至少一个场景让单个 SKU 承担 30% 以上的流量，观察单分片 CPU 与出网带宽（见 [性能测试](/testing/7_performance_test)）。
+**测试**：压测数据按 Zipf 分布生成，至少一个场景让单个 SKU 承担 30% 以上的流量，观察单分片 CPU 与出网带宽（见 [性能测试](/testing/12_performance_test)）。
 
 ---
 

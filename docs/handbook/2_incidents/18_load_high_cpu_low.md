@@ -194,7 +194,7 @@ public ExportTicket submit(@RequestBody ExportRequest req) {
 - 线程栈的读法与 `nid`：[诊断工具](/jvm/8_monitoring_tools#四、jstack-线程分析)
 - 线程池隔离与有界队列：[线程池耗尽](./4_thread_pool_exhausted)
 - 对象存储选型与上传：[对象存储](/architecture/5_object_storage)
-- 告警规则编写与分级：[告警体系](/observability/4_alerting)
+- 告警规则编写与分级：[Prometheus 告警规则](/observability/4_alert_rules)
 
 ---
 

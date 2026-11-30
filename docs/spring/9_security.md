@@ -217,7 +217,7 @@ Spring Security 自带 JWT 校验能力：**OAuth2 Resource Server**。它负责
 | 对接授权服务器 | Keycloak、Spring Authorization Server、云厂商 IdP | 只需 `spring.security.oauth2.resourceserver.jwt.issuer-uri`，自动发现 JWK Set 并校验 `iss` |
 | 应用自签发 | 本应用的登录接口 | 自行声明 `JwtEncoder` / `JwtDecoder`，见下文 |
 
-对接授权服务器是更规范的做法：多个服务共用一个签发方，公钥通过 JWK Set 分发，密钥轮换不影响资源服务。Spring Authorization Server 在 Security 7 中已并入 Spring Security 项目，接入方式见 [Spring SSO 接入](./11_single_sign_on)。
+对接授权服务器是更规范的做法：多个服务共用一个签发方，公钥通过 JWK Set 分发，密钥轮换不影响资源服务。Spring Authorization Server 在 Security 7 中已并入 Spring Security 项目，接入方式见 [Spring Authorization Server](./13_authorization_server)。
 
 ### 3、应用自签发：RSA 密钥对
 

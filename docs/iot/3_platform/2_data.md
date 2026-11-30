@@ -470,7 +470,7 @@ Grafana 通过 TDengine 官方数据源插件直接用 SQL 查询；看板上常
 
 ### 2、Grafana 告警
 
-对已经入库的数据配阈值告警，用 Grafana 统一告警（Grafana Alerting）：规则怎么由查询、Reduce、Threshold 组成，Pending period、联系点、通知策略怎么配，以及用 Webhook 把告警回调进业务告警服务的接收端代码，见 [告警体系 · Grafana Alerting 与 Alertmanager](/observability/4_alerting#八、grafana-alerting-与-alertmanager)。设备数据有三处要单独注意：
+对已经入库的数据配阈值告警，用 Grafana 统一告警（Grafana Alerting）：规则怎么由查询、Reduce、Threshold 组成，Pending period、联系点、通知策略怎么配，以及用 Webhook 把告警回调进业务告警服务的接收端代码，见 [告警降噪与 Grafana Alerting · Grafana Alerting 与 Alertmanager](/observability/6_alert_noise#三、grafana-alerting-与-alertmanager)。设备数据有三处要单独注意：
 
 - **查询按设备分组**：`SELECT _wstart, AVG(temperature) FROM iot_db.sensors WHERE ts >= NOW - 5m PARTITION BY device_id INTERVAL(1m)` 让每台设备各出一条序列、各自成为一个告警实例，`device_id` 作为标签带进通知和回调
 - **停报类规则的 No data 设为 Alerting**：整条查询没有结果时（规则只盯一台关键设备，或采集链路断了、所有设备都没数据），规则默认进入 No Data 状态，发出的是另一条 `DatasourceNoData` 告警，不带 `device_id`，原来配的通知策略不一定对它生效；「设备停报」这类规则把 No data 的处理改成 Alerting

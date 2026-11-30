@@ -238,7 +238,7 @@ dump 目录改挂持久卷，避免重启丢现场。
 - OOM 相关启动参数：[GC 调优](/jvm/6_gc_tuning#_4、oom-保护)
 - 堆的分代与对象晋升：[内存结构](/jvm/1_memory#四、内存分配与晋升策略)
 - Caffeine 容量与过期策略：[Caffeine](/cache/7_caffeine)
-- 告警规则编写与分级：[告警体系](/observability/4_alerting)
+- 告警规则编写与分级：[Prometheus 告警规则](/observability/4_alert_rules)
 
 ---
 

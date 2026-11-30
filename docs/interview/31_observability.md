@@ -181,7 +181,7 @@ description: 三大信号、RED 与 USE、日志、指标基数、PromQL、链�
 
 **常见坑**：agent 和 Micrometer Tracing 同时启用，会产生重复的 Span。
 
-→ 详见 [OpenTelemetry](/observability/5_opentelemetry#二、java-接入方式对比)
+→ 详见 [OpenTelemetry](/observability/7_opentelemetry#二、java-接入方式对比)
 
 ## 四、告警
 
@@ -197,7 +197,7 @@ description: 三大信号、RED 与 USE、日志、指标基数、PromQL、链�
 
 **常见坑**：抑制规则的 `equal` 标签两边都缺失也算相等，规则漏标签会误压别的服务的告警。
 
-→ 详见 [告警体系](/observability/4_alerting#_1、四条标准)、[告警体系 · Alertmanager 路由与通知](/observability/4_alerting#三、alertmanager-路由与通知)、[告警体系 · 抑制、静默与高可用](/observability/4_alerting#四、抑制、静默与高可用)
+→ 详见 [Prometheus 告警规则](/observability/4_alert_rules#_1、四条标准)、[Alertmanager 路由与通知 · Alertmanager 路由与通知](/observability/5_alertmanager#一、alertmanager-路由与通知)、[Alertmanager 路由与通知 · 抑制、静默与高可用](/observability/5_alertmanager#二、抑制、静默与高可用)
 
 ### Q15：为什么推荐 SLO 燃烧速率告警？怎么配？
 
@@ -217,7 +217,7 @@ description: 三大信号、RED 与 USE、日志、指标基数、PromQL、链�
 - 用法：选时间段看火焰图，或对两个版本 / 两个时间段做差分火焰图（变宽的帧就是新增开销）
 - 地位：指标、日志、链路之外的第四种信号，回答「代码层面钱花在哪」
 
-→ 详见 [持续剖析与 eBPF](/observability/6_profiling#一、为什么需要持续剖析)
+→ 详见 [持续剖析与 eBPF](/observability/8_profiling#一、为什么需要持续剖析)
 
 ### Q17：eBPF 是什么？为什么说它开销低、对应用无侵入？
 
@@ -231,7 +231,7 @@ description: 三大信号、RED 与 USE、日志、指标基数、PromQL、链�
 
 **常见坑**：需要 root 或 `CAP_BPF` / `CAP_PERFMON`，K8s 上通常是特权 DaemonSet，要过安全评审；老内核（如 3.10）基本用不了。
 
-→ 详见 [持续剖析与 eBPF](/observability/6_profiling#四、ebpf-基础)
+→ 详见 [持续剖析与 eBPF](/observability/8_profiling#四、ebpf-基础)
 
 ### Q18：用 eBPF 剖析 Java 为什么火焰图上一堆 unknown？怎么解决？
 
@@ -242,7 +242,7 @@ description: 三大信号、RED 与 USE、日志、指标基数、PromQL、链�
 - 运行时感知的展开器：OTel eBPF Profiler 直接读 HotSpot 内部结构还原 Java 帧
 - 务实做法：Java 服务用进程内 agent（async-profiler / Pyroscope agent）拿精确栈，eBPF 覆盖内核和其他语言进程
 
-→ 详见 [持续剖析与 eBPF](/observability/6_profiling#_4、java-的符号化难题)
+→ 详见 [持续剖析与 eBPF](/observability/8_profiling#_4、java-的符号化难题)
 
 ### Q19：怎么从一个慢 Span 直接看到对应的火焰图？
 
@@ -255,4 +255,4 @@ description: 三大信号、RED 与 USE、日志、指标基数、PromQL、链�
 
 **常见坑**：OTel Profiles 信号还在 Alpha，生产上仍以 Pyroscope 等平台自身协议为主，别把标准当成已稳定。
 
-→ 详见 [持续剖析与 eBPF](/observability/6_profiling#_2、和其他信号的关系)
+→ 详见 [持续剖析与 eBPF](/observability/8_profiling#_2、和其他信号的关系)

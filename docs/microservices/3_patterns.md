@@ -140,7 +140,7 @@ description: 服务拆分、网关 / BFF / 服务发现、调用顺序性、数�
 
 ### 1、分布式追踪（Distributed Tracing）
 
-为每个外部请求分配 TraceId，在服务间调用时传播上下文，记录每一跳的 Span，用于定位慢调用与错误。Spring Boot 通过 Micrometer Tracing 接入，标准协议是 W3C Trace Context 与 OpenTelemetry，见 [链路追踪](/observability/3_tracing) 与 [OpenTelemetry](/observability/5_opentelemetry)。
+为每个外部请求分配 TraceId，在服务间调用时传播上下文，记录每一跳的 Span，用于定位慢调用与错误。Spring Boot 通过 Micrometer Tracing 接入，标准协议是 W3C Trace Context 与 OpenTelemetry，见 [链路追踪](/observability/3_tracing) 与 [OpenTelemetry](/observability/7_opentelemetry)。
 
 ### 2、健康检查 API（Health Check API）
 
@@ -152,7 +152,7 @@ description: 服务拆分、网关 / BFF / 服务发现、调用顺序性、数�
 
 ### 4、消费者驱动契约测试（Consumer-Driven Contract）
 
-由调用方声明自己依赖的接口契约（请求与期望响应），提供方在 CI 中用这些契约验证自己的实现，接口一旦破坏调用方就构建失败。它用比端到端测试低得多的成本守住服务间接口。常用工具是 Spring Cloud Contract 与 Pact，见 [契约测试](/testing/6_contract_test)。
+由调用方声明自己依赖的接口契约（请求与期望响应），提供方在 CI 中用这些契约验证自己的实现，接口一旦破坏调用方就构建失败。它用比端到端测试低得多的成本守住服务间接口。常用工具是 Spring Cloud Contract 与 Pact，见 [契约测试](/testing/9_contract_test)。
 
 ---
 

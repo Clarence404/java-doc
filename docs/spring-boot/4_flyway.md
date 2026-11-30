@@ -94,7 +94,7 @@ spring:
     password: ${FLYWAY_PASSWORD}
 ```
 
-`clean` 会删除 Schema 里的所有对象，**生产环境任何时候都不要打开 `clean-disabled: false`**，测试环境需要干净的库时优先用 Testcontainers 每次新建，见 [Testcontainers](/testing/5_testcontainers)。
+`clean` 会删除 Schema 里的所有对象，**生产环境任何时候都不要打开 `clean-disabled: false`**，测试环境需要干净的库时优先用 Testcontainers 每次新建，见 [Testcontainers](/testing/7_testcontainers)。
 
 ### 5、并发迁移与发布
 

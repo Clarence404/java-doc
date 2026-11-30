@@ -227,7 +227,7 @@ public class PaymentGatewayHealthCheck implements HealthCheck {
 
 ### 3、指标
 
-`quarkus-micrometer-registry-prometheus` 在 `/q/metrics` 暴露 Prometheus 格式指标，HTTP 服务端 / 客户端、JVM、数据源连接池、Kafka 等指标由扩展自动绑定。业务指标直接注入 `MeterRegistry`。指标体系与告警设计见 [指标监控](/observability/2_metrics)，链路追踪用 `quarkus-opentelemetry`，见 [OpenTelemetry](/observability/5_opentelemetry)。
+`quarkus-micrometer-registry-prometheus` 在 `/q/metrics` 暴露 Prometheus 格式指标，HTTP 服务端 / 客户端、JVM、数据源连接池、Kafka 等指标由扩展自动绑定。业务指标直接注入 `MeterRegistry`。指标体系与告警设计见 [指标监控](/observability/2_metrics)，链路追踪用 `quarkus-opentelemetry`，见 [OpenTelemetry](/observability/7_opentelemetry)。
 
 > 原生模式下 JVM 相关指标（GC、内存池）的含义与 HotSpot 不同，Serial GC 是原生镜像的默认收集器，仪表盘不能直接照搬 JVM 模式的阈值。
 

@@ -350,7 +350,7 @@ public class PromoSimulation extends Simulation {
 }
 ```
 
-- **目标 7500 QPS**：峰值 5000 QPS 的 1.5 倍；用开放模型（`injectOpen`）按到达率注入，后端变慢时压力不会自动减小，才能暴露排队问题。商品详情的读流量用另一组压测机，按 9 万 QPS 同时压。开放与闭合模型的区别见 [性能测试 · Gatling：Java DSL](/testing/7_performance_test#五、gatling-java-dsl)，压测与 JMH 的分工见 [基准测试（JMH） · JMH 与压测的分工](/high-perf/4_benchmark#六、jmh-与压测的分工)
+- **目标 7500 QPS**：峰值 5000 QPS 的 1.5 倍；用开放模型（`injectOpen`）按到达率注入，后端变慢时压力不会自动减小，才能暴露排队问题。商品详情的读流量用另一组压测机，按 9 万 QPS 同时压。开放与闭合模型的区别见 [Gatling 与 JMeter · Gatling：Java DSL](/testing/14_gatling_jmeter#一、gatling-java-dsl)，压测与 JMH 的分工见 [基准测试（JMH） · JMH 与压测的分工](/high-perf/4_benchmark#六、jmh-与压测的分工)
 - **在哪里压**：压测环境与生产同构，Pod 规格与数量、MySQL 实例规格、RocketMQ 托管实例规格都与大促当天一致，数据按生产量级造；生产不写压测数据，只在凌晨低峰对商品详情做只读压测，验证 CDN、Ingress 和缓存这几层
 
 三轮压测的结果如下，第 3 轮的故障注入就是一次预案演练，做法见 [混沌工程](/high-avail/10_chaos_engineering)：

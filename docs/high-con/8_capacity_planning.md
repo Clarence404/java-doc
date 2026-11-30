@@ -75,7 +75,7 @@ description: 流量估算、单机压测、机器数计算、全链路压测、�
 
 **示例结果**：8C16G 实例，混合场景下 P99 < 100ms、CPU 70% 时 QPS = 1500，记为单机容量 1500。
 
-压测工具（JMeter、wrk、Gatling）见 [性能测试](/testing/7_performance_test)；压测过程中各层参数的调整见 [并发参数调优](./7_concurrency_tuning)。单机压测证明不了整条链路，链路级验证见第五节。
+压测工具（JMeter、wrk、Gatling）见 [Gatling 与 JMeter](/testing/14_gatling_jmeter)；压测过程中各层参数的调整见 [并发参数调优](./7_concurrency_tuning)。单机压测证明不了整条链路，链路级验证见第五节。
 
 ---
 
@@ -294,7 +294,7 @@ HPA 能把单 Pod CPU 稳在 60%，但扛不住"副本数已到 `maxReplicas`"�
 | Redis | 内存使用率、单分片 QPS、带宽 | 内存 > 75%；单分片 QPS 显著高于其他分片（热点） |
 | MQ | 消费延迟、磁盘使用率 | Lag 持续增长 |
 
-告警要区分**趋势预警**（按周增长率预测何时触顶，给扩容留出采购周期）与**实时告警**（突发流量）。指标采集、链路追踪与告警体系见 [可观测性](/observability/0_overview)、[指标监控](/observability/2_metrics)、[告警](/observability/4_alerting)。
+告警要区分**趋势预警**（按周增长率预测何时触顶，给扩容留出采购周期）与**实时告警**（突发流量）。指标采集、链路追踪与告警体系见 [可观测性](/observability/0_overview)、[指标监控](/observability/2_metrics)、[告警](/observability/4_alert_rules)。
 
 ---
 

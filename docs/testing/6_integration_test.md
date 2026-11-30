@@ -4,7 +4,7 @@ description: 测试边界、依赖替代、测试数据隔离、Flaky 治理、S
 
 # 集成测试
 
-> 前置阅读：[单元测试](./1_unit_test)、[Spring Boot 测试](/spring-boot/10_testing)
+> 前置阅读：[JUnit 6 与参数化测试](./1_junit)、[Spring Boot 测试](/spring-boot/10_testing)
 
 集成测试验证代码与数据库、缓存、消息等真实依赖能否正确协作。本篇讲测什么、依赖怎么替代、数据怎么管、为什么不稳定以及构建与 CI 里怎么跑，基线为 Spring Boot 4。
 
@@ -44,7 +44,7 @@ description: 测试边界、依赖替代、测试数据隔离、Flaky 治理、S
 
 - order-service 的 PostgreSQL、Redis、Kafka 由本服务独占或可以在容器里起一份 → 真实实例
 - 第三方支付网关、短信服务商 → 用 WireMock 模拟 HTTP 行为，包括超时和错误码
-- 公司内其他微服务（库存、用户） → 本服务的集成测试里用替身；两边接口是否对得上交给 [契约测试](./6_contract_test)，不要为了测 order-service 把库存服务也拉起来
+- 公司内其他微服务（库存、用户） → 本服务的集成测试里用替身；两边接口是否对得上交给 [契约测试](./9_contract_test)，不要为了测 order-service 把库存服务也拉起来
 
 Spring 项目里，集成测试通常是 `@SpringBootTest` 加载完整上下文；只想验证一层（Controller 绑定、Repository 查询）时用切片测试更快，两者的写法与取舍见 [Spring Boot 测试 · 测试分层](/spring-boot/10_testing)。
 
@@ -60,9 +60,9 @@ Spring 项目里，集成测试通常是 `@SpringBootTest` 加载完整上下文
 
 推荐顺序：**真实容器优先，内存替身只用于确实没有差异的场景，共享环境不用于自动化测试**。
 
-H2 的问题不是「偶尔不兼容」，而是它会让你回避数据库特性：为了让测试通过，团队开始避免用 PostgreSQL 的 `jsonb`、部分索引、`SKIP LOCKED`，或者在 Flyway 脚本里写两套方言。用容器后这些顾虑都没有了。容器的启动、复用与提速技巧见 [Testcontainers](./5_testcontainers)。
+H2 的问题不是「偶尔不兼容」，而是它会让你回避数据库特性：为了让测试通过，团队开始避免用 PostgreSQL 的 `jsonb`、部分索引、`SKIP LOCKED`，或者在 Flyway 脚本里写两套方言。用容器后这些顾虑都没有了。容器的启动、复用与提速技巧见 [Testcontainers](./7_testcontainers)。
 
-Spring Boot 的 `@SpringBootTest`、切片测试、`@ServiceConnection` 见 [Spring Boot 测试](/spring-boot/10_testing)，容器本身的生命周期、等待策略和复用见 [Testcontainers](./5_testcontainers)，服务之间的接口兼容见 [契约测试](./6_contract_test)。
+Spring Boot 的 `@SpringBootTest`、切片测试、`@ServiceConnection` 见 [Spring Boot 测试](/spring-boot/10_testing)，容器本身的生命周期、等待策略和复用见 [Testcontainers](./7_testcontainers)，服务之间的接口兼容见 [契约测试](./9_contract_test)。
 
 ---
 
@@ -347,7 +347,7 @@ Flaky 测试指代码没变、结果时红时绿的测试。它的危害不在�
 
 ### 2、时间：注入 Clock
 
-业务代码不直接调用 `Instant.now()`，而是注入 `Clock` Bean；集成测试里用 `@TestBean` 把它换成固定时钟，就能稳定断言「29 分钟未超时、31 分钟超时」这类边界。写法见 [单元测试 · 注入 Clock](./1_unit_test#_1、注入-clock)。
+业务代码不直接调用 `Instant.now()`，而是注入 `Clock` Bean；集成测试里用 `@TestBean` 把它换成固定时钟，就能稳定断言「29 分钟未超时、31 分钟超时」这类边界。写法见 [AssertJ、测试数据与时间控制 · 注入 Clock](./2_assertj#_1、注入-clock)。
 
 ### 3、顺序：让依赖暴露出来
 
@@ -467,7 +467,7 @@ JUnit 的并行由配置参数控制，适合无共享状态的单元测试。�
 
 - **一次 `verify` 跑完两类测试**：项目不大时最简单，Failsafe 的失败会让 `verify` 失败、阻止合并
 - **测试多时拆成两个 Job**：单元测试 Job 跑 `./mvnw test`，几分钟给出反馈；集成测试 Job 跑 `./mvnw verify -DskipUTs=true`（`skipUTs` 是 pom 里的自定义开关，见 [构建工具 · 单元测试与集成测试分开跑](/engineering/1_build_tools#_3、单元测试与集成测试分开跑)），二者并行
-- **Docker 可用性**：GitHub Actions 的 Ubuntu Runner 自带 Docker，Testcontainers 开箱即用；自建 Runner 运行在容器里时要处理 Docker-in-Docker 或挂载宿主 Docker Socket，具体见 [Testcontainers](./5_testcontainers)
+- **Docker 可用性**：GitHub Actions 的 Ubuntu Runner 自带 Docker，Testcontainers 开箱即用；自建 Runner 运行在容器里时要处理 Docker-in-Docker 或挂载宿主 Docker Socket，具体见 [Testcontainers](./7_testcontainers)
 - **固定镜像 tag**：容器镜像写明版本（`postgres:18-alpine` 而不是 `postgres:latest`），否则某天上游发布新版本，测试会在没人改代码的情况下变红
 - **失败时保留报告**：`failsafe-reports` 里有每个测试的输出和堆栈，上传为构建产物
 
@@ -544,4 +544,4 @@ jobs:
 - Awaitility：[Awaitility 使用指南](https://github.com/awaitility/awaitility/wiki/Usage)
 - Gradle JVM Test Suite：[The JVM Test Suite Plugin](https://docs.gradle.org/current/userguide/jvm_test_suite_plugin.html)
 
-> 下一篇：[TDD 测试驱动开发](./4_tdd)
+> 下一篇：[Testcontainers](./7_testcontainers) —— 工作原理与 Ryuk、2.x 依赖与包名、JUnit 集成、等待策略、常用模块、单例与复用、CI 中的 Docker

@@ -35,7 +35,7 @@ description: 持续剖析原理与开销、Java 方案、eBPF 原理、eBPF 剖�
 
 ![持续剖析架构](../assets/observability/profiling-architecture.svg)
 
-OpenTelemetry 已把 Profiles 定义为与 traces、metrics、logs 并列的信号，2026 年 3 月进入公开 Alpha，数据模型仍可能变化，状态以 [OpenTelemetry](./5_opentelemetry#_3、信号成熟度) 与官方 Status 页为准；当前生产上主流仍是 Pyroscope、Parca 等平台自己的协议（多为 pprof 格式）。
+OpenTelemetry 已把 Profiles 定义为与 traces、metrics、logs 并列的信号，2026 年 3 月进入公开 Alpha，数据模型仍可能变化，状态以 [OpenTelemetry](./7_opentelemetry#_3、信号成熟度) 与官方 Status 页为准；当前生产上主流仍是 Pyroscope、Parca 等平台自己的协议（多为 pprof 格式）。
 
 ---
 
@@ -224,7 +224,7 @@ eBPF 剖析器拿到的是指令地址，需要「符号化」成函数名。C�
 2. **统一标签**：至少带 `service`、`version`、`env`、`pod` / `instance`，与指标、链路使用同一套命名（OTel 语义约定中的 `service.name`、`service.version`、`k8s.pod.name`）。不要把 userId、orderId 放进 profile 标签，和指标一样会造成高基数
 3. **存储保留**：原始精度保留 7～14 天，足以覆盖「上周同一时间」的对比；更长时间只保留降采样数据或关键版本的快照
 4. **差分火焰图做版本对比**：发布后选「新版本 vs 旧版本」或「本周 vs 上周同时段」生成差分火焰图，变宽的帧标红、变窄的标绿，可作为发布检查的一步，直接回答「新版本的 CPU 多花在哪」
-5. **与告警联动**：告警仍由指标触发（CPU、P99、GC 时间占比），通知模板里附带指向 Pyroscope 的链接，带上服务名和告警时间窗，值班人员点开即是那段时间的火焰图；告警规则写法见 [告警体系](./4_alerting)
+5. **与告警联动**：告警仍由指标触发（CPU、P99、GC 时间占比），通知模板里附带指向 Pyroscope 的链接，带上服务名和告警时间窗，值班人员点开即是那段时间的火焰图；告警规则写法见 [Prometheus 告警规则](./4_alert_rules)
 6. **与链路联动**：在 Grafana 的 Tempo 数据源中配置 Traces to Profiles，慢 Span 上出现「Profiles for this span」入口；只有 profile 和 trace 的服务名标签一致才能跳转
 
 ::: tip 先从一个服务开始

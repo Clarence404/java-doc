@@ -39,7 +39,7 @@ description: Trace / Span、W3C 传播、Boot 接入、异步与 Kafka 透传、
 | status | `UNSET` / `OK` / `ERROR`；HTTP 5xx、未捕获异常会被自动标为 `ERROR` |
 | links | 关联到其他 Trace 的 Span，用于批量消费等"一个 Span 对应多个上游"的场景 |
 
-属性名遵循 OpenTelemetry 的语义约定（Semantic Conventions），各语言、各框架产出的 Span 字段一致，后端才能统一查询和生成服务拓扑，见 [OpenTelemetry](./5_opentelemetry)。
+属性名遵循 OpenTelemetry 的语义约定（Semantic Conventions），各语言、各框架产出的 Span 字段一致，后端才能统一查询和生成服务拓扑，见 [OpenTelemetry](./7_opentelemetry)。
 
 ---
 
@@ -109,7 +109,7 @@ Spring Boot 的链路追踪由 **Micrometer Tracing** 提供：业务和框架�
 
 Boot 3.x 没有这两个 starter，需要手动组合 `micrometer-tracing-bridge-otel` + `opentelemetry-exporter-otlp`（或 `micrometer-tracing-bridge-brave` + `zipkin-reporter-brave`），OTLP 地址的属性是 `management.otlp.tracing.endpoint`。
 
-另一条路是不引入任何依赖，直接挂 OpenTelemetry Java agent 做字节码插桩。两条路选一条，**不要同时使用**，否则同一个请求会产生两套 Span。什么情况下选哪条（含社区 starter）以 [OpenTelemetry](./5_opentelemetry#二、java-接入方式对比) 的结论为准。
+另一条路是不引入任何依赖，直接挂 OpenTelemetry Java agent 做字节码插桩。两条路选一条，**不要同时使用**，否则同一个请求会产生两套 Span。什么情况下选哪条（含社区 starter）以 [OpenTelemetry](./7_opentelemetry#二、java-接入方式对比) 的结论为准。
 
 ### 2、依赖与配置
 
@@ -317,7 +317,7 @@ processors:
 
 多条策略之间是"任一命中即保留"的关系。尾部采样的代价：
 
-- **同一 Trace 的所有 Span 必须到达同一个 Collector 实例**，多副本部署时需要前置一层 `load_balancing` exporter 按 traceID 路由，见 [OpenTelemetry](./5_opentelemetry)
+- **同一 Trace 的所有 Span 必须到达同一个 Collector 实例**，多副本部署时需要前置一层 `load_balancing` exporter 按 traceID 路由，见 [OpenTelemetry](./7_opentelemetry)
 - Collector 要缓存 `decision_wait` 时间内的全部 Span，内存与 QPS 成正比
 - 应用侧必须把头部采样率调到 1.0（或较高值），否则 Collector 只能在已经被丢掉 90% 的数据里挑
 
@@ -414,7 +414,7 @@ datasources:
 - 后端优先选能接收 OTLP 的 Tempo 或 Jaeger v2，应用经 Collector 上报，换后端不动代码
 - 用 exemplars、trace-id 跳转把指标、链路、日志串成一条路径，前提是字段命名统一
 
-相关内容：应用侧 traceId 写入日志、`logging.pattern.correlation` 与 `ContextPropagatingTaskDecorator` 的基础配置见 [日志](/spring-boot/9_logging#五、mdc-与-traceid-传递)；Observation API 一次埋点同时产出指标和 Span 见 [Actuator 监控](/spring-boot/11_actuator)；OpenTelemetry 的组件、Java agent 与 Collector 配置见 [OpenTelemetry](./5_opentelemetry)。
+相关内容：应用侧 traceId 写入日志、`logging.pattern.correlation` 与 `ContextPropagatingTaskDecorator` 的基础配置见 [日志](/spring-boot/9_logging#五、mdc-与-traceid-传递)；Observation API 一次埋点同时产出指标和 Span 见 [Actuator 监控](/spring-boot/11_actuator)；OpenTelemetry 的组件、Java agent 与 Collector 配置见 [OpenTelemetry](./7_opentelemetry)。
 
 ## 参考资料
 
@@ -432,4 +432,4 @@ datasources:
 - Grafana Tempo 与 TraceQL：[TraceQL](https://grafana.com/docs/tempo/latest/traceql/)
 - Apache SkyWalking：[SkyWalking 文档](https://skywalking.apache.org/docs/)
 
-> 下一篇：[告警体系](./4_alerting)
+> 下一篇：[Prometheus 告警规则](./4_alert_rules) —— 好告警四条标准、告警来源分层、告警生命周期、规则写法、promtool 单测、PrometheusRule

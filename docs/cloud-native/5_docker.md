@@ -356,7 +356,7 @@ MYSQL_ROOT_PASSWORD=change-me-too
 | `docker compose config` | 输出变量替换、文件合并后的最终配置，排错必备 |
 | `docker compose -f compose.yaml -f compose.prod.yaml up -d` | 多文件合并，后面的覆盖前面的 |
 
-**适用边界**：Compose 适合单机；需要多副本、滚动发布、自愈和跨主机调度时用 [Kubernetes](./6_kubernetes)。集成测试中按需拉起依赖更推荐 [Testcontainers](/testing/5_testcontainers)，流水线中的镜像构建与推送见 [CI/CD](/devops/4_ci_cd)。
+**适用边界**：Compose 适合单机；需要多副本、滚动发布、自愈和跨主机调度时用 [Kubernetes](./6_kubernetes)。集成测试中按需拉起依赖更推荐 [Testcontainers](/testing/7_testcontainers)，流水线中的镜像构建与推送见 [CI/CD](/devops/4_ci_cd)。
 
 ---
 

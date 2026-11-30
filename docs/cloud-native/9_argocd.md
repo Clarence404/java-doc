@@ -229,7 +229,7 @@ metadata:
     notifications.argoproj.io/subscribe.on-health-degraded.slack: deploy-alerts
 ```
 
-Argo CD 同时暴露 Prometheus 指标（如 `argocd_app_info` 的同步与健康标签），也可以走统一告警链路，见 [告警体系](/observability/4_alerting)。
+Argo CD 同时暴露 Prometheus 指标（如 `argocd_app_info` 的同步与健康标签），也可以走统一告警链路，见 [Prometheus 告警规则](/observability/4_alert_rules)。
 
 ---
 

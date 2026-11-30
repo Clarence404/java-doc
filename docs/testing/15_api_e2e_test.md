@@ -4,7 +4,7 @@ description: 测试边界、REST Assured、测试数据与临时环境、Playwri
 
 # 接口自动化与端到端测试
 
-> 前置阅读：[测试工程总览](./0_overview)、[集成测试](./3_integration_test)、[契约测试](./6_contract_test)
+> 前置阅读：[测试工程总览](./0_overview)、[集成测试](./6_integration_test)、[契约测试](./9_contract_test)
 
 接口自动化与端到端测试访问一套已部署的服务，验证用户真正走的路能否走通。本篇讲工具选型、测试数据与环境、Playwright、不稳定测试治理与线上拨测，基线为 JUnit 6、Spring Boot 4。
 
@@ -29,7 +29,7 @@ description: 测试边界、REST Assured、测试数据与临时环境、Playwri
 | 运行方式 | 测试与应用同 JVM，`@SpringBootTest` | 消费者生成契约，提供方回放验证 | 远程 HTTP 调用 | 浏览器驱动 |
 | 依赖来源 | Testcontainers、WireMock | Stub / Mock Server | 环境里的真实服务，外部第三方用替身 | 环境里的真实服务 |
 | 失败说明什么 | 某段代码与中间件协作有误 | 哪个字段被破坏 | 某个接口的行为或配置有误 | 「某处坏了」，要靠日志与链路定位 |
-| 主文档 | [集成测试](./3_integration_test) | [契约测试](./6_contract_test) | 本篇 | 本篇 |
+| 主文档 | [集成测试](./6_integration_test) | [契约测试](./9_contract_test) | 本篇 | 本篇 |
 
 同一件事不在多层重复测：字段格式交给契约测试，SQL 与事务交给集成测试，接口自动化只验证「部署后的配置、网关、鉴权、跨服务调用」这些只有跑起来才能暴露的问题。`@SpringBootTest(RANDOM_PORT)` 启动应用再发 HTTP 请求，本质仍是集成测试，写法见 [Spring Boot 测试](/spring-boot/10_testing)。
 
@@ -236,7 +236,7 @@ class OrderValidationApiTest extends ApiTestSupport {
 }
 ```
 
-用例多时改用 `@CsvFileSource(resources = "/cases/order-validation.csv", useHeadersInDisplayName = true)`，让测试同学直接维护 CSV；需要构造复杂对象时用 `@MethodSource`。参数化测试的通用写法见 [单元测试](./1_unit_test)。
+用例多时改用 `@CsvFileSource(resources = "/cases/order-validation.csv", useHeadersInDisplayName = true)`，让测试同学直接维护 CSV；需要构造复杂对象时用 `@MethodSource`。参数化测试的通用写法见 [JUnit 6 与参数化测试](./1_junit)。
 
 ---
 
@@ -266,7 +266,7 @@ class OrderValidationApiTest extends ApiTestSupport {
 支付、短信、物流这类第三方服务，测试环境里不能真调，也不能指望它们的沙箱永远可用：
 
 - 在环境里部署 **WireMock** 作为第三方的替身，应用配置指向它；用例开始前通过 WireMock 的管理接口注册本用例需要的响应（成功、超时、失败）
-- 临时环境可以用 Testcontainers 的 WireMock 模块或直接部署 WireMock 镜像，写法见 [集成测试](./3_integration_test#_3、第三方-http-wiremock-模拟网关行为) 与 [Testcontainers](./5_testcontainers)
+- 临时环境可以用 Testcontainers 的 WireMock 模块或直接部署 WireMock 镜像，写法见 [集成测试](./6_integration_test#_3、第三方-http-wiremock-模拟网关行为) 与 [Testcontainers](./7_testcontainers)
 - 内部的其他微服务尽量用真实版本；跨团队依赖不稳定时，由契约测试保证兼容，E2E 里用固定版本的部署
 
 ### 4、时间与随机数可控
@@ -397,7 +397,7 @@ class CheckoutE2eTest {
 
 ## 五、不稳定测试治理
 
-通用的 flaky 成因（顺序依赖、共享状态、时间、异步）与「重跑识别、打标签隔离」的治理流程见 [集成测试 · Flaky 测试治理](/testing/3_integration_test#五、flaky-测试治理)，这里只补充接口与 E2E 层特有的部分。
+通用的 flaky 成因（顺序依赖、共享状态、时间、异步）与「重跑识别、打标签隔离」的治理流程见 [集成测试 · Flaky 测试治理](/testing/6_integration_test#五、flaky-测试治理)，这里只补充接口与 E2E 层特有的部分。
 
 ### 1、flaky 从哪里来
 
@@ -459,7 +459,7 @@ Job 编排、第三方 Action 固定到提交 SHA、Environment 审批、晋级�
 - **只读或可回收**：线上拨测使用专用账号，不产生真实订单与资金流动；必须写入的场景用测试商户、测试 SKU，并在业务报表中排除
 - **频率与地域**：关键接口 1 分钟一次，多个地域同时探测，连续多点失败才判定异常，避免单点网络抖动误报
 
-拨测失败接入告警体系，作为「症状告警」直接通知值班，规则写法见 [告警](/observability/4_alerting)；拨测在 SLO 体系中的作用见 [可用性度量](/high-avail/1_sla_slo)。
+拨测失败接入告警体系，作为「症状告警」直接通知值班，规则写法见 [告警](/observability/4_alert_rules)；拨测在 SLO 体系中的作用见 [可用性度量](/high-avail/1_sla_slo)。
 
 ---
 

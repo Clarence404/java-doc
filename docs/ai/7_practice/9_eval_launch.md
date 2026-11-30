@@ -323,7 +323,7 @@ public synchronized boolean tryAcquire() {
     severity: warning
 ```
 
-Micrometer、直方图与标签基数见 [指标监控](/observability/2_metrics)，traceId 怎么串日志见 [链路追踪](/observability/3_tracing)，告警写什么见 [告警体系](/observability/4_alerting)。
+Micrometer、直方图与标签基数见 [指标监控](/observability/2_metrics)，traceId 怎么串日志见 [链路追踪](/observability/3_tracing)，告警写什么见 [Prometheus 告警规则](/observability/4_alert_rules)。
 
 ---
 

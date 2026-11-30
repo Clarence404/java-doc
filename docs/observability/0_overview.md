@@ -15,14 +15,14 @@
 | 指标（Metrics） | 系统健康吗？趋势如何？ | 数值时间序列：指标名 + 标签 + 时间戳 + 值 | 存储与请求量无关，只与时间序列数（基数）有关 | Micrometer、Prometheus、Grafana | [指标监控](./2_metrics) |
 | 日志（Logs） | 具体发生了什么？ | 带时间戳的离散事件，最好是结构化 JSON | 与请求量线性增长，是最贵的信号 | Fluent Bit、Loki、Elasticsearch | [日志体系](./1_logging) |
 | 链路（Traces） | 一次请求经过了哪里，慢在哪一段？ | 由 Span 组成的调用树，靠 traceId 串联 | 通常需要采样 | Micrometer Tracing、OTel、Tempo、Jaeger | [链路追踪](./3_tracing) |
-| Profiles | 哪段代码消耗了 CPU / 内存？ | 带调用栈的采样数据，以火焰图呈现 | 持续低频采样，开销可控 | JFR、async-profiler、Pyroscope、eBPF | [持续剖析与 eBPF](./6_profiling)；火焰图读法见 [性能分析工具](/high-perf/3_profilers) |
+| Profiles | 哪段代码消耗了 CPU / 内存？ | 带调用栈的采样数据，以火焰图呈现 | 持续低频采样，开销可控 | JFR、async-profiler、Pyroscope、eBPF | [持续剖析与 eBPF](./8_profiling)；火焰图读法见 [性能分析工具](/high-perf/3_profilers) |
 
 几条使用原则：
 
 - **指标发现问题，链路定位位置，日志解释原因**：告警来自指标（P99 升高、错误率上升），通过链路找到慢的那一跳，再看那一跳的日志和异常栈。Profiles 用于回答"代码层面为什么慢"
 - **信号之间要能互相跳转**：日志带 traceId、指标带 exemplar、Span 能反查日志，没有关联字段三个后端就是三座孤岛；关联方式与字段统一见 [链路追踪](./3_tracing#七、日志、指标与链路的关联)
 - **监控与可观测性的区别**：监控针对已知问题预设看板和阈值；可观测性要求在未预料的问题出现时，仍能通过高维度的数据（标签、属性、traceId）临时下钻分析
-- **告警不是第四种信号**，而是基于信号的判断规则；SLO 与燃烧速率告警的建模见 [可用性度量](/high-avail/1_sla_slo)，告警规则与路由见 [告警体系](./4_alerting)
+- **告警不是第四种信号**，而是基于信号的判断规则；SLO 与燃烧速率告警的建模见 [可用性度量](/high-avail/1_sla_slo)，告警规则与路由见 [Alertmanager 路由与通知](./5_alertmanager)
 
 ---
 
@@ -45,7 +45,7 @@ Spring Boot 应用有两条主路线和一个过渡选项，只选一条，不�
 - **OpenTelemetry agent 路线**：`-javaagent:opentelemetry-javaagent.jar` 自动埋点 HTTP、JDBC、Kafka 等常见库，指标、链路、日志都走 OTLP 发往 Collector。优点是零代码、多语言统一；代价是启动变慢、与 Spring 自己的 Observation 埋点可能重叠
 - **过渡选项**：OTel 社区 `opentelemetry-spring-boot-starter`，只用于 Boot 3 项目无法使用 agent（如原生镜像）的场景
 
-本站立场是 Boot 4 新项目默认走 Micrometer 路线，多语言统一或要零代码覆盖时用 agent，取舍细节见 [OpenTelemetry](./5_opentelemetry#二、java-接入方式对比)。
+本站立场是 Boot 4 新项目默认走 Micrometer 路线，多语言统一或要零代码覆盖时用 agent，取舍细节见 [OpenTelemetry](./7_opentelemetry#二、java-接入方式对比)。
 
 Collector 作为中间层的价值在于：应用只认 OTLP 一个协议，后端怎么换（Jaeger 换 Tempo、自建换云厂商）只改 Collector 配置；采样、脱敏、限流这类治理逻辑也集中在这一层做。
 
@@ -65,9 +65,9 @@ Grafana 官方提供 `grafana/otel-lgtm` 镜像，一个容器内集成了 OTel 
 
 1. **先打好应用侧基础**：读 [日志](/spring-boot/9_logging)（结构化日志、MDC 与 traceId）与 [Actuator 监控](/spring-boot/11_actuator)（Micrometer 指标、Observation API），确认应用能正确产出信号。
 2. **按信号逐个建设**：读 [日志体系](./1_logging)（采集链路、Loki / Elasticsearch 选型、LogQL），再读 [指标监控](./2_metrics)（指标类型、PromQL、基数控制）和 [链路追踪](./3_tracing)（上下文传播、采样、后端选型）。
-3. **把信号变成行动**：读 [告警体系](./4_alerting)，结合 [可用性度量](/high-avail/1_sla_slo) 中的 SLO 与燃烧速率，设计少而准的告警。
-4. **统一标准**：读 [OpenTelemetry](./5_opentelemetry)，理解 OTLP、Collector 和语义约定，把各信号的采集收敛到一套标准上。
-5. **补上代码层视角**：读 [持续剖析与 eBPF](./6_profiling)，让火焰图常驻在线并与链路关联，再用 eBPF 覆盖内核与非 Java 进程。
+3. **把信号变成行动**：读 [Prometheus 告警规则](./4_alert_rules)，结合 [可用性度量](/high-avail/1_sla_slo) 中的 SLO 与燃烧速率，设计少而准的告警；再读 [Alertmanager 路由与通知](./5_alertmanager) 把告警送到对的人，最后用 [告警降噪与 Grafana Alerting](./6_alert_noise) 控制告警量、衔接值班。
+4. **统一标准**：读 [OpenTelemetry](./7_opentelemetry)，理解 OTLP、Collector 和语义约定，把各信号的采集收敛到一套标准上。
+5. **补上代码层视角**：读 [持续剖析与 eBPF](./8_profiling)，让火焰图常驻在线并与链路关联，再用 eBPF 覆盖内核与非 Java 进程。
 
 复习时用 [高频面试题](./99_interview) 自测，答案在 [可观测性面试题解答](/interview/31_observability)。
 

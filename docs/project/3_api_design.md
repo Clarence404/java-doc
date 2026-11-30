@@ -362,7 +362,7 @@ class PlaceOrderApiTests extends IntegrationTestBase {
 }
 ```
 
-同样的写法再补三条：取消已发货订单返回 409 和 `ORDER_STATUS_CONFLICT`，缺少 `Idempotency-Key` 返回 400，查别人的订单返回 404。测试基类、数据隔离与 CI 中的运行方式见 [集成测试](/testing/3_integration_test)。
+同样的写法再补三条：取消已发货订单返回 409 和 `ORDER_STATUS_CONFLICT`，缺少 `Idempotency-Key` 返回 400，查别人的订单返回 404。测试基类、数据隔离与 CI 中的运行方式见 [集成测试](/testing/6_integration_test)。
 
 ---
 

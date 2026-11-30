@@ -88,7 +88,7 @@ Framework 6.0 支持 RFC 7807（现为 RFC 9457）Problem Details，错误响应
 | 能力 | 说明 |
 |------|------|
 | Docker Compose 支持 | 新模块 `spring-boot-docker-compose`：启动应用时自动 `docker compose up`，并根据容器自动生成连接配置，本地不用再手写数据库 / Redis 地址 |
-| `@ServiceConnection` | `spring-boot-testcontainers` 提供，标在 `@Container` 字段上即可自动注入连接信息，替代手写 `@DynamicPropertySource`；测试细节见 [Testcontainers](/testing/5_testcontainers) |
+| `@ServiceConnection` | `spring-boot-testcontainers` 提供，标在 `@Container` 字段上即可自动注入连接信息，替代手写 `@DynamicPropertySource`；测试细节见 [Testcontainers](/testing/7_testcontainers) |
 | 开发期 Testcontainers | 通过测试目录下的 main 方法启动应用（Maven `spring-boot:test-run` / Gradle `bootTestRun`），开发时也用容器提供依赖服务 |
 | SSL Bundle | 用统一的 `spring.ssl.bundle.*` 配置证书，Web 服务器、Redis、Kafka 等按名称引用，取代分散的 keystore 配置 |
 

@@ -369,7 +369,7 @@ management:
         base-time-unit: seconds   # 默认 milliseconds，统一为秒与 Prometheus 约定一致
 ```
 
-Micrometer 默认使用累积（cumulative）时间性，与 Prometheus 的 Counter 语义一致。生产中更常见的做法是应用推给 OpenTelemetry Collector，由 Collector 统一处理后再写入 Prometheus，见 [OpenTelemetry](./5_opentelemetry)。
+Micrometer 默认使用累积（cumulative）时间性，与 Prometheus 的 Counter 语义一致。生产中更常见的做法是应用推给 OpenTelemetry Collector，由 Collector 统一处理后再写入 Prometheus，见 [OpenTelemetry](./7_opentelemetry)。
 
 ### 5、存储与高可用
 
@@ -476,7 +476,7 @@ histogram_quantile(0.99,
 
 - 命名遵循官方约定 `level:metric:operations`：冒号前是保留的聚合维度，中间是原指标名，后面是做过的运算
 - 预计算桶速率时同样要保留 `le`，分位数在查询时再算，这样同一条规则能支撑 P90 / P99 / P99.9
-- 规则文件用 `promtool check rules` 校验，在 CI 中执行；SLO 错误率和燃烧速率的规则写法见 [可用性度量](/high-avail/1_sla_slo) 第三节，告警规则见 [告警体系](./4_alerting)
+- 规则文件用 `promtool check rules` 校验，在 CI 中执行；SLO 错误率和燃烧速率的规则写法见 [可用性度量](/high-avail/1_sla_slo) 第三节，告警规则见 [Prometheus 告警规则](./4_alert_rules)
 
 ### 2、Grafana 看板设计
 
@@ -507,7 +507,7 @@ histogram_quantile(0.99,
 - Kubernetes 中用 ServiceMonitor 声明抓取目标；批任务用 Pushgateway，统一 OpenTelemetry 的场景可用 `--web.enable-otlp-receiver` 直接推 OTLP
 - PromQL 记住四条：先 rate 后 sum、`histogram_quantile` 保留 `le`、比例用速率之和相除、窗口至少 4 倍抓取间隔；高频查询沉淀为 recording rules，看板按 RED → 资源 → 依赖 → 业务排布并纳入版本管理
 
-相关内容：应用侧依赖、端点暴露与 `MeterRegistry` 基础用法见 [Actuator 监控](/spring-boot/11_actuator) 第六节；平均值与分位数、Little 定律见 [性能指标](/high-perf/1_metrics)；USE / RED 的排查用法见 [性能分析方法论](/high-perf/2_methodology)；Prometheus 本地 TSDB 与长期存储见 [时序数据库概览](/nosql/8_tsdb) 第四节；SLO 与燃烧速率告警见 [可用性度量](/high-avail/1_sla_slo)；告警规则与 Alertmanager 见 [告警体系](./4_alerting)。
+相关内容：应用侧依赖、端点暴露与 `MeterRegistry` 基础用法见 [Actuator 监控](/spring-boot/11_actuator) 第六节；平均值与分位数、Little 定律见 [性能指标](/high-perf/1_metrics)；USE / RED 的排查用法见 [性能分析方法论](/high-perf/2_methodology)；Prometheus 本地 TSDB 与长期存储见 [时序数据库概览](/nosql/8_tsdb) 第四节；SLO 与燃烧速率告警见 [可用性度量](/high-avail/1_sla_slo)；告警规则与 Alertmanager 见 [Alertmanager 路由与通知](./5_alertmanager)。
 
 ## 参考资料
 

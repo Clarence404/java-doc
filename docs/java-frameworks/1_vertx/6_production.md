@@ -165,7 +165,7 @@ Vertx vertx = Vertx.builder()
 | HTTP 客户端 | `PROPAGATE` | 只在已有 trace 中上报 span |
 | Event Bus | `PROPAGATE` | 同上，可通过 `DeliveryOptions#setTracingPolicy` 调整 |
 
-跨异步回调传递 trace 上下文依赖 Vert.x 的 Context，**自己在 JDK 线程池里执行的代码不会自动带上 trace**。日志中的 traceId 可以借助 Reactiverse Contextual Logging（已发布支持 Vert.x 5 的大版本）写入 MDC。OpenTelemetry 的整体架构见 [OpenTelemetry](/observability/5_opentelemetry)。
+跨异步回调传递 trace 上下文依赖 Vert.x 的 Context，**自己在 JDK 线程池里执行的代码不会自动带上 trace**。日志中的 traceId 可以借助 Reactiverse Contextual Logging（已发布支持 Vert.x 5 的大版本）写入 MDC。OpenTelemetry 的整体架构见 [OpenTelemetry](/observability/7_opentelemetry)。
 
 ### 3、健康检查
 
@@ -238,7 +238,7 @@ class MainVerticleTest {
 
 ### 2、集成测试
 
-数据库、Redis、Kafka 用 Testcontainers 启动真实依赖，比 Mock 响应式客户端可靠得多，用法见 [Testcontainers](/testing/5_testcontainers)。测试中端口用 `0` 让系统分配，避免并行测试端口冲突。
+数据库、Redis、Kafka 用 Testcontainers 启动真实依赖，比 Mock 响应式客户端可靠得多，用法见 [Testcontainers](/testing/7_testcontainers)。测试中端口用 `0` 让系统分配，避免并行测试端口冲突。
 
 ---
 

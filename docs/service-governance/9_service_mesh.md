@@ -212,7 +212,7 @@ istiod 作为 CA 为每个工作负载签发短期证书并自动轮转，证书
 | 链路追踪 | Jaeger / Zipkin / OpenTelemetry Collector | 代理为每一跳生成 Span |
 | 拓扑可视化 | Kiali | 服务拓扑、流量与健康状态 |
 
-注意链路追踪**并非完全零侵入**：代理只能看到单跳请求，应用必须把入站请求中的追踪头（W3C `traceparent` 或 B3 `x-b3-*`）带到出站请求上，链路才能串起来。Spring Boot 应用接入 Micrometer Tracing 后会自动完成传播。追踪体系见 [链路追踪](/observability/3_tracing) 与 [OpenTelemetry](/observability/5_opentelemetry)。
+注意链路追踪**并非完全零侵入**：代理只能看到单跳请求，应用必须把入站请求中的追踪头（W3C `traceparent` 或 B3 `x-b3-*`）带到出站请求上，链路才能串起来。Spring Boot 应用接入 Micrometer Tracing 后会自动完成传播。追踪体系见 [链路追踪](/observability/3_tracing) 与 [OpenTelemetry](/observability/7_opentelemetry)。
 
 ---
 

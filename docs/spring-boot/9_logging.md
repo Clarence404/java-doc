@@ -288,7 +288,7 @@ logging:
 - 采样率 `management.tracing.sampling.probability` 默认 0.1，控制的是 Span 上报到追踪后端的比例，开发环境可设为 1.0
 - Boot 4.0 起 `management.tracing.enabled` 更名为 `management.tracing.export.enabled`，新增 `spring-boot-starter-opentelemetry`
 
-链路追踪原理与平台见 [链路追踪](/observability/3_tracing) 与 [OpenTelemetry](/observability/5_opentelemetry)。
+链路追踪原理与平台见 [链路追踪](/observability/3_tracing) 与 [OpenTelemetry](/observability/7_opentelemetry)。
 
 ### 3、跨线程：线程池与 @Async
 

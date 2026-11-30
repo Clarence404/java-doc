@@ -52,7 +52,7 @@ description: 主流平台三类规则模型、规则放哪一层、触发-条件
 | Grafana Alerting | 查询 + Reduce + Threshold，在页面上配置 | 基于已入库数据的阈值与趋势，运维自助配置、不用发版 | 按分钟评估，不适合秒级响应，也不能直接驱动设备动作 | 单指标阈值、趋势类 |
 | 触发-条件-动作引擎（本篇第三节） | 结构化条件 + 动作 | 与自有设备模型、权限、工单等业务紧密结合，规则由业务人员配置 | 复杂窗口计算 | 设备联动、需要关联业务数据（工单、设备模型、权限）的单点判断 |
 
-EMQX 规则 SQL 的写法见 [遥测数据链路 · 规则 SQL](./2_data#_2、规则-sql)，Flink 的离线检测与 CEP 见 [遥测数据链路 · Flink 2.x 实时处理](./2_data#四、flink-2-x-实时处理)，ThingsBoard 规则链的用法见 [平台选型 · ThingsBoard 规则链](../1_basics/2_platform#五、thingsboard-规则链)，Grafana 告警规则与 Webhook 回调的配置见 [告警体系 · Grafana Alerting 与 Alertmanager](/observability/4_alerting#八、grafana-alerting-与-alertmanager)。
+EMQX 规则 SQL 的写法见 [遥测数据链路 · 规则 SQL](./2_data#_2、规则-sql)，Flink 的离线检测与 CEP 见 [遥测数据链路 · Flink 2.x 实时处理](./2_data#四、flink-2-x-实时处理)，ThingsBoard 规则链的用法见 [平台选型 · ThingsBoard 规则链](../1_basics/2_platform#五、thingsboard-规则链)，Grafana 告警规则与 Webhook 回调的配置见 [告警降噪与 Grafana Alerting · Grafana Alerting 与 Alertmanager](/observability/6_alert_noise#三、grafana-alerting-与-alertmanager)。
 
 **组合使用最常见**：EMQX 规则负责把原始消息转发进 Kafka；"连续 5 分钟超温"这类窗口规则交给 Flink；与业务相关的单点判断和动作由触发-条件-动作引擎完成。**同一个告警只在一层产生**，各层的告警再统一汇入第五节的告警模型做去重、确认与清除，避免同一故障从多个渠道各报一次。
 
@@ -459,7 +459,7 @@ public RestClient webhookClient(RestClient.Builder builder) {
 - **清除**：规则的「满足 → 不满足」边沿或人工调用 `clear`；没有配置自动清除时，告警只能人工清除
 - **升级**：两层意思。一是严重级别升级，同一类型被更高级别的条件再次触发时，活动告警的级别只升不降；二是通知升级，活动未确认超过一定时间，通知下一级值班人，这属于通知路由
 
-通知怎么发（按什么分组、哪些告警被根因告警抑制、计划停机时如何静默、找不到人时如何升级），与服务端告警是同一套做法，见 [告警体系](/observability/4_alerting)。告警模型只负责把「同一个问题」收敛成一条有状态的记录，再把状态变化交给通知路由。
+通知怎么发（按什么分组、哪些告警被根因告警抑制、计划停机时如何静默、找不到人时如何升级），与服务端告警是同一套做法，见 [Alertmanager 路由与通知](/observability/5_alertmanager)。告警模型只负责把「同一个问题」收敛成一条有状态的记录，再把状态变化交给通知路由。
 
 ### 4、告警表与 AlarmService
 

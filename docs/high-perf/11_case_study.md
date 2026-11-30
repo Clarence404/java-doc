@@ -43,7 +43,7 @@ description: 把前面各篇串起来：基线 → 火焰图 → 逐层优化 �
 | Hikari active / pending | 20 / 峰值 15 | `hikaricp_connections_*` |
 | 单请求 SQL 条数 | 32 | SQL 日志统计 |
 
-压测方法（固定速率、避免协调遗漏）见 [性能测试](/testing/7_performance_test)，单机压测与容量换算见 [容量评估与规划](/high-con/8_capacity_planning)。
+压测方法（固定速率、避免协调遗漏）见 [性能测试](/testing/12_performance_test)，单机压测与容量换算见 [容量评估与规划](/high-con/8_capacity_planning)。
 
 ---
 

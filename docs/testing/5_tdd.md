@@ -4,7 +4,7 @@ description: 红-绿-重构循环、订单计价完整演练、伦敦派与芝�
 
 # TDD 测试驱动开发
 
-> 前置阅读：[单元测试](./1_unit_test)、[Mock 测试](./2_mock)
+> 前置阅读：[JUnit 6 与参数化测试](./1_junit)、[测试替身与 Mockito 基础](./3_mockito)
 
 TDD 是一种设计和编码的节奏而非测试类型，区别在于写测试的时机和测试对设计的约束。本篇讲红-绿-重构、伦敦派与芝加哥派、适用场景与 AI 编码助手下的价值。
 
@@ -425,7 +425,7 @@ public interface OrderStore {
 }
 ```
 
-**伦敦派**：`PlaceOrderService` 还没写之前，先用 Mock 描述它应该如何与协作者交互（Mockito 用法见 [Mock 测试](./2_mock)）：
+**伦敦派**：`PlaceOrderService` 还没写之前，先用 Mock 描述它应该如何与协作者交互（Mockito 用法见 [测试替身与 Mockito 基础](./3_mockito)）：
 
 ```java
 @ExtendWith(MockitoExtension.class)
@@ -490,7 +490,7 @@ class PlaceOrderServiceClassicTest {
 
 - **领域逻辑**（计价、状态机、规则校验）用芝加哥派，状态验证，不 Mock
 - **应用服务的编排**（调谁、按什么顺序、失败时补偿什么）用伦敦派，交互本身就是要验证的行为
-- **Mock 只用在自己拥有的接口上**：不要直接 Mock `RestClient`、`KafkaTemplate` 这类第三方类型，而是在它们外面包一层自己的接口（如 `InventoryClient`），Mock 这层接口；包装层本身用 [集成测试](./3_integration_test) 验证
+- **Mock 只用在自己拥有的接口上**：不要直接 Mock `RestClient`、`KafkaTemplate` 这类第三方类型，而是在它们外面包一层自己的接口（如 `InventoryClient`），Mock 这层接口；包装层本身用 [集成测试](./6_integration_test) 验证
 - 一个功能从外到内推进时，外层用一个验收级测试（如 `@SpringBootTest` 驱动的下单用例）兜底，内层再用快速的单元测试逐个驱动，这就是 GOOS 一书中的「双循环」
 
 ---
@@ -614,4 +614,4 @@ AI 编码助手（IDE 补全、编程 Agent）能在几秒内生成实现和测�
 - Cucumber-JVM：[Cucumber 文档](https://cucumber.io/docs/installation/java)
 - PIT 变异测试：[PIT 官网](https://pitest.org/)
 
-> 下一篇：[Testcontainers](./5_testcontainers)
+> 下一篇：[集成测试](./6_integration_test) —— 测试边界、依赖替代、测试数据隔离、Flaky 治理、Surefire / Failsafe 分离、并行与 CI

@@ -321,7 +321,7 @@ docker compose up -d
 - **CI**：`.github/workflows/verify.yml` 在 `verify` 之前用和 compose 同一个 `prom/prometheus:v3.5.0` 镜像跑 `promtool check config prometheus.yml`（连带检查规则语法）和 `promtool test rules alerts.test.yml`
 - **`MonitoringFilesTest`（4 个）**：从应用这一头查——面板和告警里写的每个 `assistant_*`，应用真的会输出；面板能被 provisioning 加载；provisioning 的数据源 uid 正是面板变量选的那个
 
-告警的 `for`、分级与降噪见 [告警体系](/observability/4_alerting)，`rate` / `increase` 与服务发现见 [指标监控](/observability/2_metrics)。
+告警的 `for`、分级与降噪见 [告警降噪与 Grafana Alerting](/observability/6_alert_noise)，`rate` / `increase` 与服务发现见 [指标监控](/observability/2_metrics)。
 
 ### 6. 流量模拟器：让面板一直有数据
 

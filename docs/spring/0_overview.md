@@ -33,16 +33,18 @@
 
 8. [WebFlux](./8_webflux)：Reactor、背压、WebClient 与 R2DBC
 
-**安全（9–11）**
+**安全（9–13）**
 
 9. [Spring Security](./9_security)：过滤器链、JWT、方法级与动态权限
 10. [安全框架对比](./10_auth_framework)：Spring Security、Shiro、Sa-Token 的取舍
-11. [Spring SSO 接入](./11_single_sign_on)：LDAP、CAS、SAML2、OIDC、Keycloak、自建授权服务器
+11. [SSO 协议接入：LDAP、CAS 与 SAML2](./11_sso_protocols)：企业内部系统的统一账号与老牌 SSO 协议
+12. [OIDC 与 Keycloak](./12_oidc_keycloak)：OIDC 客户端登录、微服务作为资源服务器、Keycloak 角色映射与单点登出
+13. [Spring Authorization Server](./13_authorization_server)：自建认证中心、客户端注册、签名密钥与 Token 定制
 
-**批处理与集成（12–13）**
+**批处理与集成（14–15）**
 
-12. [Spring Batch 批处理](./12_batch)：Job / Step、分块读写与重启
-13. [Spring Integration](./13_integration)：消息通道、集成 DSL 与 Camel 对比
+14. [Spring Batch 批处理](./14_batch)：Job / Step、分块读写与重启
+15. [Spring Integration](./15_integration)：消息通道、集成 DSL 与 Camel 对比
 
 **题目清单（99）**：[高频面试题](./99_interview)，答案见 [Spring 面试题解答](/interview/7_spring)。
 

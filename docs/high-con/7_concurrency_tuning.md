@@ -186,7 +186,7 @@ ss -ant | awk '{print $1}' | sort | uniq -c
 | 线程数很多、CPU sys 态高 | 线程过多，上下文切换开销大 |
 | 连接被拒、客户端 connect timeout | accept 队列 / `somaxconn` 过小 |
 
-压测工具与方法见 [性能测试](/testing/7_performance_test)，定位瓶颈的工具见 [性能分析工具](/high-perf/3_profilers)。
+压测工具与方法见 [性能测试](/testing/12_performance_test)，定位瓶颈的工具见 [性能分析工具](/high-perf/3_profilers)。
 
 ---
 

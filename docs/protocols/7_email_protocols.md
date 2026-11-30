@@ -307,7 +307,7 @@ public List<String> fetchUnreadSubjects(String user, String password) throws Mes
 ```
 
 - **增量拉取**：不要每次都全量搜索，用 `UIDFolder` 记录处理到的最大 UID，下次只取更大的 UID
-- **实时性**：轮询之外可以用 IMAP IDLE 让服务端在新邮件到达时主动通知，Spring Integration 的 Mail 模块已封装好，见 [Spring Integration](/spring/13_integration)
+- **实时性**：轮询之外可以用 IMAP IDLE 让服务端在新邮件到达时主动通知，Spring Integration 的 Mail 模块已封装好，见 [Spring Integration](/spring/15_integration)
 - **认证**：Gmail、Microsoft 365 等已逐步停用账号密码直接登录 IMAP，需要改用 OAuth 2.0（`XOAUTH2` 机制）
 
 ---

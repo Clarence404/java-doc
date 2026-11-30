@@ -4,7 +4,7 @@ description: EIP 概念、Channel、Java DSL 文件与 HTTP 流、错误处理�
 
 # Spring Integration
 
-> 前置阅读：[消息队列基础](/messaging/1_basics)、[Spring Batch 批处理](./12_batch)
+> 前置阅读：[消息队列基础](/messaging/1_basics)、[Spring Batch 批处理](./14_batch)
 
 Spring Integration 是企业集成模式（EIP）的 Spring 实现，用消息流连接文件、HTTP、MQ 等系统。本篇讲核心概念、Java DSL、错误处理与框架取舍，基线为 Spring Integration 7。
 
@@ -105,7 +105,7 @@ public record UserRecord(Long id, String name, String email) {}
 - **拆分 String 不会按行拆**：默认的 `split()` 只拆分集合、数组、Iterator、Stream 类型的 Payload。先用 `Files.toStringTransformer()` 把文件读成一个 String 再 `split()`，结果仍是一条消息。按行拆分用 `Files.splitter()`，它逐行读取，不会把大文件整个读进内存
 - **`handle(...)` 的方法签名**：`handle` 接受 `MessageHandler`（`handleMessage(Message<?>)`）或 `GenericHandler<P>`（`(payload, headers) -> Object`）。单参数、返回 void 的方法引用 `this::save` 不匹配任何一个，无法编译
 - **防重复处理**：入站文件适配器默认只在内存中记录已处理的文件，重启或多实例时会重复处理。生产环境用 `FileSystemPersistentAcceptOnceFileListFilter` 加共享的 `MetadataStore`（JDBC / Redis），或在处理完后移动文件
-- 解析逻辑超过几行的大文件导入，直接用 [Spring Batch 批处理](./12_batch)：它有分块事务、跳过、重启语义，Spring Integration 只负责发现文件并触发作业
+- 解析逻辑超过几行的大文件导入，直接用 [Spring Batch 批处理](./14_batch)：它有分块事务、跳过、重启语义，Spring Integration 只负责发现文件并触发作业
 
 ### 2、HTTP 入站 → RabbitMQ 出站
 

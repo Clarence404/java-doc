@@ -602,7 +602,7 @@ Mono.fromCallable(() -> legacyClient.fetch(id)).subscribeOn(Schedulers.boundedEl
 
 **常见坑**：Sa-Token 的注解靠 `SaInterceptor` 解析，没注册这个拦截器，`@SaCheckLogin` 等注解全都不生效。
 
-→ 详见 [安全框架对比](/spring/10_auth_framework#五、选型建议)
+→ 详见 [安全框架对比](/spring/10_auth_framework#六、选型建议)
 
 ### Q44：Keycloak 接入 OIDC 时如何实现单点登出？登录应用里为什么拿不到角色？
 
@@ -613,7 +613,7 @@ Mono.fromCallable(() -> legacyClient.fetch(id)).subscribeOn(Schedulers.boundedEl
 - Back-Channel 登出要求 Keycloak 能直接访问到应用的地址
 - 多实例部署要共享会话登记，否则登出通知打到 A 实例，B 实例的会话还在
 
-→ 详见 [Spring SSO 接入](/spring/11_single_sign_on#六、keycloak-实战)、[OIDC](/security/3_oidc)
+→ 详见 [OIDC 与 Keycloak](/spring/12_oidc_keycloak#二、keycloak-实战)、[OIDC](/security/3_oidc)
 
 ### Q45：如何用 Spring Authorization Server 搭建授权服务器？Security 7 中有什么变化？
 
@@ -625,7 +625,7 @@ Mono.fromCallable(() -> legacyClient.fetch(id)).subscribeOn(Schedulers.boundedEl
 - 生产：issuer 地址固定且和对外域名一致；签名密钥放密钥库并定期轮换；定期清理过期授权记录
 - 需要现成的用户管理、社交登录、管理后台，直接用 Keycloak 更省事
 
-→ 详见 [Spring SSO 接入](/spring/11_single_sign_on#七、spring-authorization-server-实战)、[OAuth2](/security/2_oauth2)
+→ 详见 [Spring Authorization Server](/spring/13_authorization_server)、[OAuth2](/security/2_oauth2)
 
 ## 九、批处理与集成
 
@@ -639,7 +639,7 @@ Mono.fromCallable(() -> legacyClient.fetch(id)).subscribeOn(Schedulers.boundedEl
 
 **常见坑**：用时间戳当参数来「保证唯一」，每次都是新实例，失败后只能从头跑，还失去了「同一天只跑一次」的保护；要新实例用 `RunIdIncrementer`。
 
-→ 详见 [Spring Batch 批处理](/spring/12_batch#六、重启语义)
+→ 详见 [Spring Batch 批处理](/spring/14_batch#六、重启语义)
 
 ### Q47：在 Boot 项目里加 `@EnableBatchProcessing` 会发生什么？
 
@@ -649,7 +649,7 @@ Mono.fromCallable(() -> legacyClient.fetch(id)).subscribeOn(Schedulers.boundedEl
 - 生产要持久化元数据，引入 `spring-boot-starter-batch-jdbc`（Boot 4 的 `spring-boot-starter-batch` 本身不存数据）
 - 元数据放在单独的数据源，用 `@BatchDataSource` 标注即可，不用关掉自动配置
 
-→ 详见 [Spring Batch 批处理](/spring/12_batch#_2、陷阱-不要加-enablebatchprocessing)
+→ 详见 [Spring Batch 批处理](/spring/14_batch#_2、陷阱-不要加-enablebatchprocessing)
 
 ### Q48：Chunk 步骤中 filter 与 skip 有什么区别？
 
@@ -659,7 +659,7 @@ Mono.fromCallable(() -> legacyClient.fetch(id)).subscribeOn(Schedulers.boundedEl
 - 被跳过的记录用 `SkipListener` 记下来，方便事后补录
 - 写的时候出现可跳过异常，框架会回滚这一批再逐条重试找出坏记录，所以 Writer 要能承受重复执行
 
-→ 详见 [Spring Batch 批处理](/spring/12_batch#_3、itemprocessor-校验与清洗)
+→ 详见 [Spring Batch 批处理](/spring/14_batch#_3、itemprocessor-校验与清洗)
 
 ### Q49：Spring Batch 有哪些扩展方式（多线程 Step、分区、远程分块）？
 
@@ -670,7 +670,7 @@ Mono.fromCallable(() -> legacyClient.fetch(id)).subscribeOn(Schedulers.boundedEl
 - 游标读取（`JdbcCursorItemReader`）单线程最快，但不是线程安全的，而且长时间占着连接
 - IO 密集的任务可以用虚拟线程执行
 
-→ 详见 [Spring Batch 批处理](/spring/12_batch#七、扩展与性能)
+→ 详见 [Spring Batch 批处理](/spring/14_batch#七、扩展与性能)
 
 ### Q50：Spring Integration 与 Spring Cloud Stream、Apache Camel 是什么关系？如何选择？
 
@@ -683,7 +683,7 @@ Mono.fromCallable(() -> legacyClient.fetch(id)).subscribeOn(Schedulers.boundedEl
 | Spring Cloud Stream | 服务间发布 / 订阅事件，想保留换 MQ 的自由 |
 | 原生 Spring Kafka / AMQP | 只是消费一个主题 |
 
-→ 详见 [Spring Integration · 与 Spring Cloud Stream 的区别](/spring/13_integration#五、与-spring-cloud-stream-的区别)、[Spring Integration · Apache Camel 对比](/spring/13_integration#六、apache-camel-对比)
+→ 详见 [Spring Integration · 与 Spring Cloud Stream 的区别](/spring/15_integration#五、与-spring-cloud-stream-的区别)、[Spring Integration · Apache Camel 对比](/spring/15_integration#六、apache-camel-对比)
 
 ## 十、版本演进
 

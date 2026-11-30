@@ -211,7 +211,7 @@ logging:
 - `df`、`du`、`lsof +L1` 等磁盘命令：[Linux 排查命令速查](/handbook/1_cheatsheet/0_linux#三、磁盘与文件)
 - 日志级别策略与源头控量：[日志体系](/observability/1_logging#二、日志级别策略)
 - Actuator 端点的暴露与鉴权：[Actuator 监控](/spring-boot/11_actuator)
-- 告警规则编写与分级：[告警体系](/observability/4_alerting)
+- 告警规则编写与分级：[Prometheus 告警规则](/observability/4_alert_rules)
 
 ---
 

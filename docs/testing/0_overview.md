@@ -14,16 +14,27 @@
 
 ## 二、推荐阅读路径
 
-按测试层次从下往上读，TDD 作为开发方法紧跟在三篇基础之后：
+侧边栏按测试层次分三组，从下往上读：
 
-1. [单元测试](./1_unit_test)：JUnit 6 编程模型、参数化与嵌套测试、AssertJ、好测试的标准、时间与随机数、测试数据构建器
-2. [Mock 测试](./2_mock)：测试替身分类、Mockito 5、参数捕获、静态方法 Mock、Mock 过度的反模式
-3. [集成测试](./3_integration_test)：集成测试的边界、外部依赖替代方案、测试数据管理、Flaky 治理、Surefire / Failsafe 分工
-4. [TDD 测试驱动开发](./4_tdd)：红-绿-重构、两种流派、遗留代码引入测试，建立在前三篇的单元测试、Mock 与集成测试之上
-5. [Testcontainers](./5_testcontainers)：容器生命周期、等待策略、单例与复用、2.x 依赖变化
-6. [契约测试](./6_contract_test)：消费者驱动契约、Spring Cloud Contract、Pact 与 can-i-deploy
-7. [性能测试](./7_performance_test)：测试类型、开放与闭合负载模型、k6 / Gatling / JMeter
-8. [接口自动化与端到端测试](./8_api_e2e_test)：REST Assured、测试数据与临时环境、Playwright、Flaky 治理、CI 分层与线上拨测
+**单元测试（1–5）**
+
+- [JUnit 6 与参数化测试](./1_junit)：单元测试的边界、JUnit 6 编程模型、参数化与嵌套测试、好测试的标准、覆盖率与变异测试
+- [AssertJ、测试数据与时间控制](./2_assertj)：流式断言、Clock 与随机数注入、测试数据构建器
+- [测试替身与 Mockito 基础](./3_mockito)：五种测试替身、Mockito 5 的打桩、参数捕获、验证交互与严格桩
+- [Mockito 进阶](./4_mockito_advanced)：什么时候不该 Mock、静态与构造 Mock、JDK 21+ 挂载 agent、`@MockitoBean`
+- [TDD 测试驱动开发](./5_tdd)：红-绿-重构、两种流派、遗留代码引入测试，建立在前面几篇之上
+
+**集成与契约（6–11）**
+
+- [集成测试](./6_integration_test)：集成测试的边界、外部依赖替代方案、测试数据管理、Flaky 治理、Surefire / Failsafe 分工
+- [Testcontainers](./7_testcontainers)：容器生命周期、等待策略、单例与复用、2.x 依赖变化
+- [WireMock](./8_wiremock)：外部 HTTP 依赖的打桩、延迟与故障模拟
+- [契约测试](./9_contract_test)：消费者驱动契约、两种工具怎么选、消息契约、与 OpenAPI 的关系；工具细节见 [Spring Cloud Contract](./10_spring_cloud_contract) 与 [Pact JVM](./11_pact)
+
+**性能与端到端（12–15）**
+
+- [性能测试](./12_performance_test)：测试类型、开放与闭合负载模型、指标与阈值、CI 分层与瓶颈分析；工具见 [k6 实战](./13_k6) 与 [Gatling 与 JMeter](./14_gatling_jmeter)
+- [接口自动化与端到端测试](./15_api_e2e_test)：REST Assured、测试数据与临时环境、Playwright、Flaky 治理、CI 分层与线上拨测
 
 Spring 项目读完前三篇后接着读 [Spring Boot 测试](/spring-boot/10_testing)。
 
@@ -64,7 +75,7 @@ Spring 项目读完前三篇后接着读 [Spring Boot 测试](/spring-boot/10_te
 
 - **能不启动 Spring 就不启动**：构造器注入的类直接 `new` 出来测，比任何 Spring 测试都快，见 [Spring Boot 测试](/spring-boot/10_testing) 第一节
 - **数据库用真实的，不用 H2 冒充**：Testcontainers 让真实数据库的成本降到可以接受，H2 的兼容模式会掩盖方言差异
-- **端到端只留关键路径**：E2E 用例慢且脆，一个流程一两条冒烟即可，分支组合交给下层，写法见 [接口自动化与端到端测试](./8_api_e2e_test)
+- **端到端只留关键路径**：E2E 用例慢且脆，一个流程一两条冒烟即可，分支组合交给下层，写法见 [接口自动化与端到端测试](./15_api_e2e_test)
 - **不在多层重复测同一件事**：单元测试已经穷举了折扣规则，集成测试只需验证「规则被调用、结果被正确落库」
 
 ---
@@ -73,7 +84,7 @@ Spring 项目读完前三篇后接着读 [Spring Boot 测试](/spring-boot/10_te
 
 ### 1、可信：失败就一定有问题
 
-- **确定性**：同样的代码跑一百次结果一样。时间、随机数、线程调度、端口、执行顺序是不确定性的主要来源，单元测试里的处理方法见 [单元测试](./1_unit_test) 第六节，集成测试里的 Flaky 治理见 [集成测试](./3_integration_test)
+- **确定性**：同样的代码跑一百次结果一样。时间、随机数、线程调度、端口、执行顺序是不确定性的主要来源，单元测试里的处理方法见 [AssertJ、测试数据与时间控制](./2_assertj) 第六节，集成测试里的 Flaky 治理见 [集成测试](./6_integration_test)
 - **Flaky 测试零容忍**：一个时好时坏的测试会让团队养成「失败了就重跑」的习惯，真正的失败也会被重跑掉。发现后要么当天修复，要么隔离并建工单，不能放任
 - **断言行为而不是实现**：测试只关心输入和可观察的输出，重构内部实现不应导致测试失败
 
@@ -85,13 +96,13 @@ Spring 项目读完前三篇后接着读 [Spring Boot 测试](/spring-boot/10_te
 | PR 流水线 | 10 分钟以内 | 全部单元、切片、集成、契约测试 |
 | 合并后 / 夜间 | 不限，但要有人看结果 | 端到端、性能基线、变异测试 |
 
-套件变慢时先看三件事：Spring 上下文是否被频繁重建（[Spring Boot 测试](/spring-boot/10_testing) 第八节）、容器是否每个测试类都重启（[Testcontainers](./5_testcontainers)）、是否有 `Thread.sleep` 等待异步结果（改用 Awaitility）。
+套件变慢时先看三件事：Spring 上下文是否被频繁重建（[Spring Boot 测试](/spring-boot/10_testing) 第八节）、容器是否每个测试类都重启（[Testcontainers](./7_testcontainers)）、是否有 `Thread.sleep` 等待异步结果（改用 Awaitility）。
 
 ### 3、覆盖率只是信号
 
 - 覆盖率回答的是「哪些代码**没被执行过**」，不回答「执行过的代码有没有被正确验证」，没有断言的测试照样能刷到 100%
 - 全站统一口径：**合并门槛只看 Sonar 质量门禁的新代码覆盖率（≥ 80%）**，JaCoCo `check` 只做只升不降的整体底线，整体覆盖率看趋势不设硬目标，配置与理由见 [代码质量](/engineering/3_code_quality)
-- 想知道测试的断言是否有力，用变异测试（PIT）抽查核心模块，见 [单元测试](./1_unit_test) 第八节
+- 想知道测试的断言是否有力，用变异测试（PIT）抽查核心模块，见 [JUnit 6 与参数化测试](./1_junit) 第八节
 
 ---
 
@@ -105,7 +116,7 @@ Spring 项目读完前三篇后接着读 [Spring Boot 测试](/spring-boot/10_te
 | `mvn verify` | 集成测试（`*IT`），JaCoCo 报告 | Maven Failsafe + Testcontainers | PR 不能合并 |
 | 质量门禁 | 新代码覆盖率、静态检查 | SonarQube | PR 不能合并 |
 | 发布前 | 契约验证、`can-i-deploy` | Pact Broker / Spring Cloud Contract（已移交 Stubborn） | 阻止部署 |
-| 部署到预发后 | 端到端冒烟（见 [接口自动化与端到端测试](./8_api_e2e_test)） | Playwright / REST Assured | 阻止晋级生产 |
+| 部署到预发后 | 端到端冒烟（见 [接口自动化与端到端测试](./15_api_e2e_test)） | Playwright / REST Assured | 阻止晋级生产 |
 | 夜间 / 版本前 | 性能基线、变异测试 | k6 / Gatling、PIT | 出报告，回归时建工单 |
 
 Surefire 与 Failsafe 的分工及配置见 [构建工具](/engineering/1_build_tools)。GitHub Actions 的 Ubuntu Runner 自带 Docker，Testcontainers 可以直接运行，不需要额外配置 Docker-in-Docker。
@@ -116,7 +127,7 @@ Surefire 与 Failsafe 的分工及配置见 [构建工具](/engineering/1_build_
 
 几类相关内容各有主文档，这里只链接：Spring 的切片测试、`@MockitoBean`、`@ServiceConnection` 在 [Spring Boot 测试](/spring-boot/10_testing)；JMH 微基准在 [基准测试（JMH）](/high-perf/4_benchmark)；覆盖率门禁的阈值与 Sonar 配置在 [代码质量](/engineering/3_code_quality)；流水线怎么编排在 [CI/CD](/devops/4_ci_cd)。
 
-版本要点：JUnit 6 以 Java 17 为基线，Platform / Jupiter / Vintage 版本号统一，包名仍是 `org.junit.jupiter.*`，Spring Framework 7 以 JUnit 6 为最低要求；Testcontainers 2.0 的 artifact 统一加 `testcontainers-` 前缀，移除 JUnit 4 支持；JaCoCo 0.8.14 起支持 Java 25；PIT 配合 `pitest-junit5-plugin` 在 JUnit 6 下可用；Spring Cloud Contract 已于 2026 年 7 月移交社区以 Stubborn Contract 继续维护，Spring Cloud 2025.1.3 起不再收录，新项目优先 Pact 或规划迁移到 Stubborn（见 [契约测试](./6_contract_test)）。
+版本要点：JUnit 6 以 Java 17 为基线，Platform / Jupiter / Vintage 版本号统一，包名仍是 `org.junit.jupiter.*`，Spring Framework 7 以 JUnit 6 为最低要求；Testcontainers 2.0 的 artifact 统一加 `testcontainers-` 前缀，移除 JUnit 4 支持；JaCoCo 0.8.14 起支持 Java 25；PIT 配合 `pitest-junit5-plugin` 在 JUnit 6 下可用；Spring Cloud Contract 已于 2026 年 7 月移交社区以 Stubborn Contract 继续维护，Spring Cloud 2025.1.3 起不再收录，新项目优先 Pact 或规划迁移到 Stubborn（见 [Spring Cloud Contract](./10_spring_cloud_contract)）。
 
 ::: tip 版本由谁管
 Spring Boot 项目里，JUnit、AssertJ、Mockito、Testcontainers 的版本都由 Boot 依赖管理统一控制，不要再单独导入 JUnit BOM 或写死版本号，否则升级 Boot 时容易出现 Platform 与引擎版本不一致。非 Boot 的纯 Java 模块才需要自己导入 `junit-bom`。

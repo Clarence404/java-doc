@@ -67,14 +67,14 @@ description: 链路追踪与日志关联、统一指标与告警、SLO 与燃烧
 `main` 上 Prometheus 抓的是各服务管理端口上的 `/actuator/prometheus`，业务端口匿名访问返回 401，见 [项目演进总览 · 主线后来的变化](./0_overview#三、主线后来的变化)。
 :::
 
-agent 只负责链路，指标仍走 Micrometer：agent 2.x 默认不桥接 Micrometer 指标，两边都开会出现两套口径不同的 HTTP 指标，所以关掉 agent 的指标导出。两条接入路线的取舍见 [OpenTelemetry · Java 接入方式对比](/observability/5_opentelemetry#二、java-接入方式对比)。没选 Micrometer Tracing，是因为 4 个服务都要加依赖、改配置，RocketMQ 5 客户端的生产与消费还得自己埋点；agent 只改镜像和环境变量，代价是启动慢几秒、agent 版本要跟着升级。[接口设计](./3_api_design) 约定的 `ProblemDetail.traceId` 字段名不变，取值改成从 OpenTelemetry 的当前 Span 读，见第五节。
+agent 只负责链路，指标仍走 Micrometer：agent 2.x 默认不桥接 Micrometer 指标，两边都开会出现两套口径不同的 HTTP 指标，所以关掉 agent 的指标导出。两条接入路线的取舍见 [OpenTelemetry · Java 接入方式对比](/observability/7_opentelemetry#二、java-接入方式对比)。没选 Micrometer Tracing，是因为 4 个服务都要加依赖、改配置，RocketMQ 5 客户端的生产与消费还得自己埋点；agent 只改镜像和环境变量，代价是启动慢几秒、agent 版本要跟着升级。[接口设计](./3_api_design) 约定的 `ProblemDetail.traceId` 字段名不变，取值改成从 OpenTelemetry 的当前 Span 读，见第五节。
 
 ### 1、明确不做
 
 - **不上服务网格**：金丝雀按 Pod 数分流已经够用，Istio 的 sidecar 和控制面要 SRE 专门维护，触发条件放到「复盘」讨论
 - **不自建 ELK，不存全量日志**：INFO 日志在 Loki 保留 7 天，ERROR 保留 30 天；审计类日志另走数仓
 - **不买商业 APM，不做自动根因分析**：先把三类信号串起来，人能 5 分钟内定位，再谈自动化
-- **暂不做持续剖析**：CPU 热点靠压测时临时抓火焰图，方法见 [持续剖析与 eBPF](/observability/6_profiling)
+- **暂不做持续剖析**：CPU 热点靠压测时临时抓火焰图，方法见 [持续剖析与 eBPF](/observability/8_profiling)
 - **不做蓝绿**：大促时 `mall-app` 有 16 个 Pod，双倍资源不划算，金丝雀的影响面也更小
 
 ---
@@ -87,7 +87,7 @@ agent 只负责链路，指标仍走 Micrometer：agent 2.x 默认不桥接 Micr
 - **日志带 traceId**：agent 往 MDC 写 `trace_id`、`span_id`，结构化日志原样输出成 JSON 字段；Grafana 里从 Tempo 的 Span 点「查看日志」，就是按这个字段过滤 Loki
 - **指标暂不带 exemplar**：Micrometer 要给直方图附带 traceId，得有 `SpanContext` 来源（Micrometer Tracing，或 agent 的 Micrometer 桥接），示例商城两者都没开；即使开了，尾部采样丢掉的普通 Trace 对应的 exemplar 也点不开。从 P99 尖刺到链路，按服务、接口和时间窗在 Tempo 里用 TraceQL 查慢 Trace
 
-Collector 分两层：每个节点一个 DaemonSet 接收本节点 Pod 的 OTLP 并读取容器日志；Span 按 traceId 转发给网关层的 3 个副本做尾部采样，错误、慢于 800ms 的 Trace 全部保留，其余保留 10%。部署方式见 [OpenTelemetry · 在 Kubernetes 上部署](/observability/5_opentelemetry#六、在-kubernetes-上部署)，采样策略的取舍见 [链路追踪 · 采样策略](/observability/3_tracing#五、采样策略)。
+Collector 分两层：每个节点一个 DaemonSet 接收本节点 Pod 的 OTLP 并读取容器日志；Span 按 traceId 转发给网关层的 3 个副本做尾部采样，错误、慢于 800ms 的 Trace 全部保留，其余保留 10%。部署方式见 [OpenTelemetry · 在 Kubernetes 上部署](/observability/7_opentelemetry#六、在-kubernetes-上部署)，采样策略的取舍见 [链路追踪 · 采样策略](/observability/3_tracing#五、采样策略)。
 
 ---
 
@@ -193,7 +193,7 @@ groups:
         labels: {severity: page, team: trade, application: mall-app}
 ```
 
-四条 SLO 告警都静态带上 `application: mall-app`：记录规则用 `sum()` 聚合，结果里没有 `application` 标签，下一节的抑制规则要按这个标签匹配，只能在告警规则里补上。`page` 级推到值班 IM 并电话呼叫，`ticket` 级只进值班群、第二天处理。燃烧速率的公式和阈值表见 [可用性度量 · 燃烧速率告警](/high-avail/1_sla_slo#_2、燃烧速率告警)，Alertmanager 的分组、抑制与路由见 [告警体系 · Alertmanager 路由与通知](/observability/4_alerting#三、alertmanager-路由与通知)。
+四条 SLO 告警都静态带上 `application: mall-app`：记录规则用 `sum()` 聚合，结果里没有 `application` 标签，下一节的抑制规则要按这个标签匹配，只能在告警规则里补上。`page` 级推到值班 IM 并电话呼叫，`ticket` 级只进值班群、第二天处理。燃烧速率的公式和阈值表见 [可用性度量 · 燃烧速率告警](/high-avail/1_sla_slo#_2、燃烧速率告警)，Alertmanager 的分组、抑制与路由见 [Alertmanager 路由与通知 · Alertmanager 路由与通知](/observability/5_alertmanager#一、alertmanager-路由与通知)。
 
 ### 4、统一告警：把前几篇的阈值收拢
 

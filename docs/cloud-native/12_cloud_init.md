@@ -333,7 +333,7 @@ ansible provisioner 调用的 Playbook 与 [Ansible](./12_ansible) 一篇写法�
         mode: "0644"
 ```
 
-应用启动时加 `-javaagent:/opt/otel/opentelemetry-javaagent.jar` 即可接入链路追踪，配置方式见 [OpenTelemetry](/observability/5_opentelemetry)。
+应用启动时加 `-javaagent:/opt/otel/opentelemetry-javaagent.jar` 即可接入链路追踪，配置方式见 [OpenTelemetry](/observability/7_opentelemetry)。
 
 ### 2、构建命令
 

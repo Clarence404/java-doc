@@ -151,7 +151,7 @@ SSO 效果来自 IdP 的全局会话：用户访问应用 B 时被重定向到 I
 | 账号源 | 内置 + LDAP / AD 联邦 + 社交登录 + 企业 IdP 代理 | 内置 + LDAP / AD |
 | 特点 | 功能全、生态大，概念较多 | 中文文档友好，含 CAS 协议，开箱即用 |
 
-国内中小项目也常用 Sa-Token SSO 自建轻量认证中心，接入方式见 [Spring SSO 接入](/spring/11_single_sign_on)。
+国内中小项目也常用 Sa-Token SSO 自建轻量认证中心，接入方式见 [安全框架对比](/spring/10_auth_framework)。
 
 ---
 
@@ -201,7 +201,7 @@ BFF 常常就是 API 网关本身，见下一节。
 ### 2、落地要点
 
 - 应用登录时要记录 **IdP 会话标识与本地会话的映射**（OIDC 的 `sid`、CAS 的 ST），否则收到登出通知也不知道该销毁哪个会话
-- 多实例部署时这份映射和本地会话都要放在共享存储里：通知可能落到实例 A，而用户的会话在实例 B。Spring Security 的对应配置（`OidcSessionRegistry`）见 [Spring SSO 接入](/spring/11_single_sign_on)
+- 多实例部署时这份映射和本地会话都要放在共享存储里：通知可能落到实例 A，而用户的会话在实例 B。Spring Security 的对应配置（`OidcSessionRegistry`）见 [SSO 协议接入：LDAP、CAS 与 SAML2](/spring/11_sso_protocols)
 - 后端通道的回调地址要对 IdP 可达，但不要暴露给公网的其他调用者；验签失败、`events` 不对、带 `nonce` 的令牌一律拒绝
 - 无状态 JWT 的 Access Token 无法被登出通知撤销，只能靠**短有效期**（几分钟）兜底，需要立即失效时配合令牌黑名单或改用不透明令牌 + 内省，见 [JWT 令牌机制](/security/1_jwt)
 - 设计阶段就要和业务确认登出的实时性要求：很多系统最终采用「后端通道 + 短会话兜底」的组合
@@ -259,7 +259,7 @@ spring:
 - 单点登出优先后端通道，记录 `sid` / ST 与本地会话的映射并放进共享存储，再用短会话兜底
 - 网关作为 OAuth2 客户端登录，用 `TokenRelay` 把 Access Token 转给下游，下游作为资源服务器校验
 
-Spring Security 对接 LDAP / CAS / SAML2 / OIDC、Keycloak 实战、Spring Authorization Server 和 Sa-Token SSO 的配置代码见 [Spring SSO 接入](/spring/11_single_sign_on)；同一主域下的多实例会话共享见 [分布式会话](/distributed/6_session)。
+Spring Security 对接 LDAP / CAS / SAML2 / OIDC、Keycloak 实战、Spring Authorization Server 和 Sa-Token SSO 的配置代码见 [OIDC 与 Keycloak](/spring/12_oidc_keycloak)；同一主域下的多实例会话共享见 [分布式会话](/distributed/6_session)。
 
 ---
 

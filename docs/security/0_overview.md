@@ -48,7 +48,7 @@
 
 - Spring Security 配置（过滤器链、Resource Server、方法级权限、动态权限）→ [Spring Security](/spring/9_security)
 - 认证框架选型（Spring Security / Sa-Token / Shiro）→ [安全框架对比](/spring/10_auth_framework)
-- Spring 生态 SSO 接入（LDAP / CAS / SAML2 / OIDC / Keycloak / Spring Authorization Server）→ [Spring SSO 接入](/spring/11_single_sign_on)
+- Spring 生态 SSO 接入（LDAP / CAS / SAML2 / OIDC / Keycloak / Spring Authorization Server）→ [OIDC 与 Keycloak](/spring/12_oidc_keycloak)
 - 权限系统架构（PEP / PDP、权限缓存、数据权限拦截）→ [权限系统架构设计](/architecture/6_access_control)
 - 服务端会话与 Spring Session → [分布式会话](/distributed/6_session)
 - 网关统一鉴权（网关作为 OAuth2 资源服务器）→ [API 网关](/service-governance/2_api_gateway)

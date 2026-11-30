@@ -236,7 +236,7 @@ Pod 被驱逐、节点宕机、OOM 都会让消费者来不及提交 offset。Ka
 
 **测试**：
 
-- 集成测试用 Testcontainers 启动 Kafka 与 MySQL，把同一条消息连续发送两次、以及并发发送两次，断言积分只发一次、发件箱只有一条（见 [Testcontainers](/testing/5_testcontainers)）
+- 集成测试用 Testcontainers 启动 Kafka 与 MySQL，把同一条消息连续发送两次、以及并发发送两次，断言积分只发一次、发件箱只有一条（见 [Testcontainers](/testing/7_testcontainers)）
 - 预发环境做混沌演练：消费高峰时 `kubectl delete pod --grace-period=0 --force` 强杀消费者，验证对账结果为零重复（见 [混沌工程](/high-avail/10_chaos_engineering)）
 
 ---
