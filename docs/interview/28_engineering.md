@@ -22,7 +22,20 @@ description: 依赖调解与 BOM、构建与质量门禁、覆盖率、Arthas �
 
 → 详见 [构建工具](/engineering/1_build_tools#三、依赖调解)
 
-### Q2：BOM 是什么？多个 BOM 管同一个库时谁生效？
+### Q2：Gradle 和 Maven 怎么选？Spring Boot 项目用 Gradle 要注意什么？
+
+**一句话**：Maven 约定固定、生态最成熟，大多数 Java 后端项目用它就够；Gradle 用 Kotlin 脚本写构建逻辑，增量构建和构建缓存更快，适合大型多模块项目或需要定制构建流程的团队。
+
+- Gradle 9 自身要 JDK 17 以上才能运行，编译用的 JDK 由 toolchain 单独指定；始终用 `./gradlew`，并把 Wrapper 文件提交进仓库
+- 只应用 Spring Boot 插件不会管依赖版本，要再加 `io.spring.dependency-management` 插件，或者用 `platform` 导入 Boot 的 BOM
+- Version Catalog 只是集中写版本号和坐标，不约束传递依赖，约束传递依赖仍要靠 BOM
+- 版本冲突时 Gradle 默认选最高版本，Maven 是路径最近的优先；Gradle 排查某个依赖从哪来用 `dependencyInsight`
+
+**常见坑**：用 `platform` 导入 BOM 时漏了 `annotationProcessor` 配置，Lombok 这类注解处理器的版本就没人管。
+
+→ 详见 [Gradle](/engineering/1_build_tools_gradle#一、gradle-9-要点)、[构建工具](/engineering/1_build_tools#三、依赖调解)
+
+### Q3：BOM 是什么？多个 BOM 管同一个库时谁生效？
 
 **一句话**：BOM 是只含 `dependencyManagement` 的 POM，`type=pom` + `scope=import` 导入后它管理的构件都不用写版本；版本优先级是「直接写的 > 本 POM 显式管理 > 先 import 的 BOM > 后 import 的 BOM > 调解」。
 
@@ -34,7 +47,7 @@ description: 依赖调解与 BOM、构建与质量门禁、覆盖率、Arthas �
 
 → 详见 [依赖治理](/engineering/2_dependency_governance#二、bom-策略)
 
-### Q3：依赖漏洞和许可证风险怎么治理？
+### Q4：依赖漏洞和许可证风险怎么治理？
 
 **一句话**：按「声明 → 约束 → 扫描 → 研判 → 升级 → 合规留档」做成闭环：统一版本来源，自动小步升级，扫描后按可达性分级处理，再用许可证检查和 SBOM 兜底。
 
@@ -46,7 +59,7 @@ description: 依赖调解与 BOM、构建与质量门禁、覆盖率、Arthas �
 
 → 详见 [依赖治理](/engineering/2_dependency_governance#五、漏洞扫描)、[License 合规](/engineering/2_dependency_governance#六、license-合规)
 
-### Q4：质量门禁怎么设计？覆盖率阈值定多少合适？
+### Q5：质量门禁怎么设计？覆盖率阈值定多少合适？
 
 **一句话**：每个工具管一件事、一条 `mvn verify` 跑完，Sonar 统一判定；门禁只卡新代码，合并门槛只有一个：Sonar 新代码覆盖率 ≥ 80%。
 
@@ -58,11 +71,11 @@ description: 依赖调解与 BOM、构建与质量门禁、覆盖率、Arthas �
 
 **常见坑**：POM 里自定义 `<argLine>` 没写 `@{argLine}`，JaCoCo agent 被覆盖，覆盖率为 0。
 
-→ 详见 [代码质量](/engineering/3_code_quality#一、质量门禁全景)
+→ 详见 [代码质量](/engineering/3_code_quality#一、质量门禁全景)、[ArchUnit、JaCoCo 与 Sonar 质量门禁](/engineering/3_code_quality_gate)
 
 ## 二、线上诊断与 API 设计
 
-### Q5：线上 CPU 飙高、接口变慢，用 Arthas 怎么排查？
+### Q6：线上 CPU 飙高、接口变慢，用 Arthas 怎么排查？
 
 **一句话**：先看全局再下钻：`dashboard` 看总览，CPU 高用 `thread -n` 找最忙线程的栈、再用 `profiler` 采火焰图；慢接口用 `trace` 一层层拆耗时，`watch` 看入参返回值。
 
@@ -76,7 +89,7 @@ description: 依赖调解与 BOM、构建与质量门禁、覆盖率、Arthas �
 
 → 详见 [线上诊断](/engineering/7_diagnosis#三、按症状选命令)、[方法级观察](/engineering/7_diagnosis#四、方法级观察-watch-trace-stack-monitor-tt)
 
-### Q6：Arthas 的原理是什么？在生产上用要注意什么？
+### Q7：Arthas 的原理是什么？在生产上用要注意什么？
 
 **一句话**：Arthas 通过 JDK 的 Attach API 把 Agent 动态加载进目标 JVM，再用 Instrumentation + ASM 改写类的字节码来观察方法；它本质上是进程内的远程执行入口，要按生产变更来管。
 
@@ -88,7 +101,7 @@ description: 依赖调解与 BOM、构建与质量门禁、覆盖率、Arthas �
 
 → 详见 [线上诊断](/engineering/7_diagnosis#一、arthas-的附着原理与启动)、[生产诊断安全守则](/engineering/7_diagnosis#八、生产诊断安全守则)
 
-### Q7：REST 接口怎么设计？错误响应用什么格式？
+### Q8：REST 接口怎么设计？错误响应用什么格式？
 
 **一句话**：URL 用名词复数、方法表达语义、状态码必须真实；错误统一用 RFC 9457 Problem Details，业务码用稳定的字符串而不是模仿 HTTP 状态码。
 
@@ -100,7 +113,7 @@ description: 依赖调解与 BOM、构建与质量门禁、覆盖率、Arthas �
 
 → 详见 [API 设计规范](/engineering/4_api_design_rule#二、http-方法与状态码)、[错误响应](/engineering/4_api_design_rule#五、错误响应-problem-details)
 
-### Q8：API 版本怎么管理？旧版本怎么下线？
+### Q9：API 版本怎么管理？旧版本怎么下线？
 
 **一句话**：主版本号放在 URL 路径里，只有破坏性变更才升主版本；旧版本按「并行 → 宣布废弃 → 迁移窗口 → 下线返回 410」的流程退场。
 

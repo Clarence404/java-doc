@@ -193,7 +193,7 @@ groups:
         labels: {severity: page, team: trade, application: mall-app}
 ```
 
-四条 SLO 告警都静态带上 `application: mall-app`：记录规则用 `sum()` 聚合，结果里没有 `application` 标签，下一节的抑制规则要按这个标签匹配，只能在告警规则里补上。`page` 级推到值班 IM 并电话呼叫，`ticket` 级只进值班群、第二天处理。燃烧速率的公式和阈值表见 [可用性度量 · 燃烧速率告警](/high-avail/1_sla_slo#_2、燃烧速率告警)，Alertmanager 的分组、抑制与路由见 [Alertmanager 路由与通知 · Alertmanager 路由与通知](/observability/5_alertmanager#一、alertmanager-路由与通知)。
+四条 SLO 告警都静态带上 `application: mall-app`：记录规则用 `sum()` 聚合，结果里没有 `application` 标签，下一节的抑制规则要按这个标签匹配，只能在告警规则里补上。`page` 级推到值班 IM 并电话呼叫，`ticket` 级只进值班群、第二天处理。燃烧速率的公式和阈值表见 [可用性度量 · 燃烧速率告警](/high-avail/1_sla_slo#_2、燃烧速率告警)，Alertmanager 的分组、抑制与路由见 [Alertmanager 路由与通知](/observability/5_alertmanager#一、alertmanager-路由与通知)。
 
 ### 4、统一告警：把前几篇的阈值收拢
 

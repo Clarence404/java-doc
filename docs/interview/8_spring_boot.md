@@ -196,7 +196,21 @@ description: 自动配置与 Starter、启动流程、配置管理、Web 与数�
 
 → 详见 [Spring Data JPA](/spring-boot/3_data_jpa#四、常见问题)
 
-### Q16：Boot 如何选择事务管理器？dynamic-datasource 在外层事务中 `@DS` 为什么失效？
+### Q16：MyBatis-Plus 在 Boot 4 里怎么接？分页、批量插入有哪些坑？
+
+**一句话**：Boot 4 用 `mybatis-plus-spring-boot4-starter`。分页、乐观锁、防全表更新都是插件，要在 `MybatisPlusInterceptor` 里注册才生效；3.5.9 起分页插件还要额外引入 `mybatis-plus-jsqlparser`。
+
+- `saveBatch` 默认还是一条一条 INSERT，MySQL 连接串加 `rewriteBatchedStatements=true` 才会合并成批量插入
+- 分页的页码从 1 开始
+- `@TableLogic` 逻辑删除只给 MyBatis-Plus 生成的 SQL 自动追加条件，手写的 SQL 要自己带上
+- 自动填充：`lambdaUpdate()` 传入实体才会触发 `updateFill`
+- `#{}` 是预编译参数，`${}` 是字符串拼接，有 SQL 注入风险
+
+**常见坑**：只引了 starter 没注册分页插件，`selectPage` 不报错，却把整张表都查了出来。
+
+→ 详见 [MyBatis-Plus](/spring-boot/3_data_mybatis_plus#四、自动填充与插件)
+
+### Q17：Boot 如何选择事务管理器？dynamic-datasource 在外层事务中 `@DS` 为什么失效？
 
 **一句话**：只有 JDBC / MyBatis 时 Boot 配置 `JdbcTransactionManager`，引入 JPA 后配置 `JpaTransactionManager`（它也能管同一数据源上的 MyBatis 操作）。`@DS` 失效是因为外层事务开始时已经从主库拿了连接并绑定到线程，内层全都复用这个连接，根本没机会切换数据源。
 
@@ -207,7 +221,7 @@ description: 自动配置与 Starter、启动流程、配置管理、Web 与数�
 
 → 详见 [数据访问](/spring-boot/3_data_access#_3、路由原理与事务陷阱)
 
-### Q17：多实例同时启动时 Flyway 迁移会冲突吗？MySQL 上脚本执行失败后如何修复？
+### Q18：多实例同时启动时 Flyway 迁移会冲突吗？MySQL 上脚本执行失败后如何修复？
 
 **一句话**：不会冲突。Flyway 迁移前会加数据库锁，后启动的实例等待，拿到锁后发现脚本都执行过了就直接跳过。
 
@@ -220,7 +234,7 @@ description: 自动配置与 Starter、启动流程、配置管理、Web 与数�
 
 → 详见 [数据库版本迁移](/spring-boot/4_flyway#_5、并发迁移与发布)
 
-### Q18：Flyway 与 Liquibase 怎么选？生产上是回滚还是向前修复？
+### Q19：Flyway 与 Liquibase 怎么选？生产上是回滚还是向前修复？
 
 **一句话**：单一数据库、习惯写 SQL 选 Flyway（大多数项目）；同一套变更要适配多种数据库，或者对回滚有明确要求时选 Liquibase。生产上更常用向前修复，再写一个新脚本改回来。
 
@@ -236,7 +250,7 @@ description: 自动配置与 Starter、启动流程、配置管理、Web 与数�
 
 ## 五、中间件、异步与定时
 
-### Q19：Lettuce 需要连接池吗？Kafka 消息反序列化失败为什么会卡住分区？
+### Q20：Lettuce 需要连接池吗？Kafka 消息反序列化失败为什么会卡住分区？
 
 **一句话**：Lettuce 的连接是线程安全的，默认所有线程共用一个连接，普通命令不需要连接池。Kafka 的反序列化发生在拉取消息时，一条格式错误的消息会让每次拉取都失败，位置一直前进不了，分区就卡住了。
 
@@ -248,7 +262,7 @@ description: 自动配置与 Starter、启动流程、配置管理、Web 与数�
 
 → 详见 [中间件集成 · Redis 连接配置](/spring-boot/6_middleware#_1、连接配置)、[中间件集成 · Kafka 依赖与配置](/spring-boot/6_middleware#_1、依赖与配置)
 
-### Q20：`@Async` 默认用哪个执行器？为什么开启虚拟线程后 `@Async` 可能不受影响？
+### Q21：`@Async` 默认用哪个执行器？为什么开启虚拟线程后 `@Async` 可能不受影响？
 
 **一句话**：什么都不配时用 Boot 自动配置的 `applicationTaskExecutor`，开启虚拟线程后它会换成虚拟线程版本。但只要你自己声明了任何 `Executor` Bean，这个自动配置就整个退出，`@Async` 改用你的执行器，虚拟线程开关对它就不起作用了。
 
@@ -261,7 +275,7 @@ description: 自动配置与 Starter、启动流程、配置管理、Web 与数�
 
 → 详见 [异步任务与定时任务](/spring-boot/7_async_schedule#_1、谁在执行-async-方法)、[线程池](/java/28_topic_thread_pool)
 
-### Q21：`@Scheduled` 默认用几个线程？如何避免任务互相阻塞？
+### Q22：`@Scheduled` 默认用几个线程？如何避免任务互相阻塞？
 
 **一句话**：没开虚拟线程时，默认只有 1 个调度线程，所有 `@Scheduled` 任务排队执行：一个任务卡 10 分钟，其他任务全部晚 10 分钟。
 
@@ -272,7 +286,7 @@ description: 自动配置与 Starter、启动流程、配置管理、Web 与数�
 
 → 详见 [异步任务与定时任务](/spring-boot/7_async_schedule#_2、默认只有一个调度线程)
 
-### Q22：多实例部署时如何让定时任务只执行一次？（ShedLock vs XXL-JOB）
+### Q23：多实例部署时如何让定时任务只执行一次？（ShedLock vs XXL-JOB）
 
 **一句话**：`@Scheduled` 只管本进程，部署 N 个实例就执行 N 次；只要「只执行一次」用 ShedLock 加分布式锁，需要管理界面、失败重试、分片时用 XXL-JOB 这类调度平台。
 
@@ -280,7 +294,7 @@ description: 自动配置与 Starter、启动流程、配置管理、Web 与数�
 
 ## 六、运维与可观测
 
-### Q23：Actuator 的暴露（exposure）与访问（access）有什么区别？生产环境如何保护管理端点？
+### Q24：Actuator 的暴露（exposure）与访问（access）有什么区别？生产环境如何保护管理端点？
 
 **一句话**：暴露决定端点能不能通过 HTTP 访问到（默认只暴露 `health`）；访问级别（3.4+）决定允许做什么操作：不允许、只读、不限制。两者是两件事。
 
@@ -292,13 +306,13 @@ description: 自动配置与 Starter、启动流程、配置管理、Web 与数�
 
 → 详见 [Actuator 监控](/spring-boot/11_actuator#_2、暴露与访问是两件事)
 
-### Q24：存活探针与就绪探针有什么区别？为什么外部依赖不能放进存活探针？
+### Q25：存活探针与就绪探针有什么区别？为什么外部依赖不能放进存活探针？
 
 **一句话**：存活探针问「进程还活着吗」，失败了 K8s 会重启容器；就绪探针问「能接流量吗」，失败了只是不给它分流量，不重启。
 
 → 完整答案见 [高可用面试题解答](/interview/25_high_avail) Q10；正文详见 [Actuator 监控](/spring-boot/11_actuator#四、存活-就绪探针与健康分组)
 
-### Q25：如何用 Micrometer 写自定义业务指标？如何避免高基数？Observation API 做什么？
+### Q26：如何用 Micrometer 写自定义业务指标？如何避免高基数？Observation API 做什么？
 
 **一句话**：注入 Boot 提供的 `MeterRegistry`，在构造器里创建计数器、计时器并存成 `final` 字段。避免高基数就是标签值必须是有限的几种。
 
@@ -309,7 +323,7 @@ description: 自动配置与 Starter、启动流程、配置管理、Web 与数�
 
 → 详见 [Actuator 监控](/spring-boot/11_actuator#六、指标-micrometer-与-prometheus)
 
-### Q26：Boot 3.4+ 的结构化日志怎么用？traceId 如何进入日志，跨线程如何传递？
+### Q27：Boot 3.4+ 的结构化日志怎么用？traceId 如何进入日志，跨线程如何传递？
 
 **一句话**：把 `logging.structured.format.console`（或 `file`）设成 `ecs`、`logstash` 或 `gelf`，日志就输出成 JSON，MDC 里的值自动变成字段。引入 Micrometer Tracing 后，它会自动把 traceId 放进 MDC，不用自己生成。
 
@@ -320,7 +334,7 @@ description: 自动配置与 Starter、启动流程、配置管理、Web 与数�
 
 → 详见 [日志](/spring-boot/9_logging#五、mdc-与-traceid-传递)
 
-### Q27：如何在生产环境真正关闭接口文档？
+### Q28：如何在生产环境真正关闭接口文档？
 
 **一句话**：用 springdoc 自己的开关 `springdoc.api-docs.enabled=false`（Swagger UI 同理）。更稳的做法是默认关闭，只在 dev / test 的配置文件里打开。
 
@@ -333,7 +347,7 @@ description: 自动配置与 Starter、启动流程、配置管理、Web 与数�
 
 ## 七、测试
 
-### Q28：`@SpringBootTest` 与切片测试怎么选？Boot 4 的测试有哪些变化？
+### Q29：`@SpringBootTest` 与切片测试怎么选？Boot 4 的测试有哪些变化？
 
 **一句话**：能不启动 Spring 就不启动：纯单元测试 → 切片测试（只加载某一层，如 `@WebMvcTest`、`@DataJpaTest`）→ `@SpringBootTest` + Testcontainers，越往后越慢，数量越少。只有要验证 Spring 帮你做的事（绑定、校验、事务、序列化）时才往后走。
 
@@ -348,7 +362,7 @@ Boot 4 的变化：
 
 → 详见 [Spring Boot 测试](/spring-boot/10_testing#一、测试依赖与分层)
 
-### Q29：`@MockBean` 为什么被 `@MockitoBean` 取代？为什么 Mock 一多测试就变慢？
+### Q30：`@MockBean` 为什么被 `@MockitoBean` 取代？为什么 Mock 一多测试就变慢？
 
 **一句话**：Spring Framework 6.2 自己提供了 `@MockitoBean`，Boot 3.4 起 `@MockBean` 废弃，Boot 4 删除。变慢是因为 Spring 测试会缓存并复用容器，而 Mock 了哪些 Bean 是缓存的依据之一，Mock 组合不同就要重新启动一个容器。
 
@@ -358,7 +372,7 @@ Boot 4 的变化：
 
 → 详见 [Spring Boot 测试](/spring-boot/10_testing#四、mock-bean-mockitobean-与-mockitospybean)
 
-### Q30：Testcontainers 如何与 Spring Boot 集成？`@ServiceConnection` 做了什么？
+### Q31：Testcontainers 如何与 Spring Boot 集成？`@ServiceConnection` 做了什么？
 
 **一句话**：`@ServiceConnection`（Boot 3.1+）让 Boot 直接从容器里读出连接信息，自动连上数据库、Redis、Kafka，不用再手写 `@DynamicPropertySource` 一个个填地址和密码。
 
@@ -370,7 +384,7 @@ Boot 4 的变化：
 
 → 详见 [Spring Boot 测试](/spring-boot/10_testing#五、testcontainers-集成)、[Testcontainers](/testing/7_testcontainers)
 
-### Q31：测试方法上的 `@Transactional` 什么时候不会回滚？
+### Q32：测试方法上的 `@Transactional` 什么时候不会回滚？
 
 **一句话**：测试事务默认会回滚，但只能回滚同一线程、同一事务里的写入。以下情况不会回滚：用 `RANDOM_PORT` 启动真实服务器（请求在服务器线程里执行）、`REQUIRES_NEW` 开的新事务、`@Async` 等其他线程里的写入。
 
@@ -383,7 +397,7 @@ Boot 4 的变化：
 
 ## 八、版本与启动优化
 
-### Q32：Spring Boot 2.x → 3.x → 4.x 的关键变化是什么？老项目如何升级？
+### Q33：Spring Boot 2.x → 3.x → 4.x 的关键变化是什么？老项目如何升级？
 
 **一句话**：2 → 3 是破坏性升级：JDK 8 升 17，`javax` 包名改 `jakarta`；3 → 4 是整理性升级：JDK 仍是 17，但 starter 拆分、Jackson 3、一批废弃 API 删除，会带来很多编译错误。截至 2026-10，2.x 和 3.x 的开源支持都已结束。
 
@@ -394,7 +408,7 @@ Boot 4 的变化：
 
 → 详见 [Spring Boot 版本演进](/spring-boot/14_versions#五、升级指南)
 
-### Q33：Spring Boot 应用启动慢怎么优化？懒加载、CDS / AOT 缓存、Native Image 怎么选？
+### Q34：Spring Boot 应用启动慢怎么优化？懒加载、CDS / AOT 缓存、Native Image 怎么选？
 
 **一句话**：先测量再优化：用 `/actuator/startup` 找出最慢的 Bean（常见原因是启动时调远程服务、建连接），先去掉无用依赖、处理启动期 IO，再按场景选构建期的方案。
 

@@ -197,7 +197,7 @@ description: 三大信号、RED 与 USE、日志、指标基数、PromQL、链�
 
 **常见坑**：抑制规则的 `equal` 标签两边都缺失也算相等，规则漏标签会误压别的服务的告警。
 
-→ 详见 [Prometheus 告警规则](/observability/4_alert_rules#_1、四条标准)、[Alertmanager 路由与通知 · Alertmanager 路由与通知](/observability/5_alertmanager#一、alertmanager-路由与通知)、[Alertmanager 路由与通知 · 抑制、静默与高可用](/observability/5_alertmanager#二、抑制、静默与高可用)
+→ 详见 [Prometheus 告警规则](/observability/4_alert_rules#_1、四条标准)、[Alertmanager 路由与通知](/observability/5_alertmanager#一、alertmanager-路由与通知)、[Alertmanager 路由与通知 · 抑制、静默与高可用](/observability/5_alertmanager#二、抑制、静默与高可用)、[告警降噪与 Grafana Alerting](/observability/6_alert_noise)
 
 ### Q15：为什么推荐 SLO 燃烧速率告警？怎么配？
 

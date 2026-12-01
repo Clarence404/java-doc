@@ -189,7 +189,7 @@ description: 批流选择、存算分离、数仓分层、拉链表、指标口�
 - 更新时间不可靠：脚本直接改库没刷 `update_time`，只能靠 CDC 或全量兜底
 - 合并时先按主键去重，再用 `update_time` 比较，防止旧数据覆盖新数据
 
-→ 详见 [数据集成](/big-data/5_data_integration#_1、三种同步方式)
+→ 详见 [数据集成](/big-data/5_data_integration#_1、三种同步方式)、[数据集成工具：DataX、SeaTunnel 与 CDC](/big-data/5_data_integration_tools)
 
 ### Q14：数据任务怎么做到能重跑、能补数？
 

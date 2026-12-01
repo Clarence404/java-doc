@@ -148,9 +148,22 @@ description: 分支与评审、CI/CD、制品与供应链、发布策略与回�
 
 → 详见 [环境管理](/devops/6_env_management#一、标准四环境分层)
 
+### Q11：Jenkins、GitLab CI、GitHub Actions 怎么选？Jenkins 流水线有哪些常见坑？
+
+**一句话**：代码放在哪，就优先用哪家自带的：GitHub 用 Actions，GitLab 用 GitLab CI，流水线配置和代码放在一起，不用自己维护构建服务器；Jenkins 适合存量任务多、或者要跑在完全隔离内网里的团队。不管用哪个，约定都一样：镜像用 commit 标识，打 tag 发布的是 main 上已经构建好的镜像，不重新构建。
+
+- Jenkins 用 Multibranch Pipeline，`branch`、`tag` 条件才生效
+- Jenkins 顶层写 `agent none`，生产审批的 `input` 放在分配构建机之前，等审批时不占机器
+- 密钥放在单引号 `sh` 里由 Shell 展开，`docker login` 用 `--password-stdin`，避免明文进日志
+- GitLab CI 用 `workflow.rules` 只为 MR、默认分支和版本 tag 建流水线；用 `id_tokens` 换云上的临时凭证，生产环境设为受保护环境并手动触发
+
+**常见坑**：Jenkins 生产部署阶段先占了构建机再等审批，审批拖一天，机器就被占一天。
+
+→ 详见 [Jenkins 与 GitLab CI](/devops/4_ci_cd_jenkins_gitlab)、[CI/CD](/devops/4_ci_cd)
+
 ## 三、发布策略与度量
 
-### Q11：滚动、蓝绿、金丝雀发布有什么区别？怎么选？
+### Q12：滚动、蓝绿、金丝雀发布有什么区别？怎么选？
 
 **一句话**：滚动是分批替换实例，蓝绿是两套完整环境一次切全部流量，金丝雀是先放一小部分流量看指标再逐步放大；默认滚动，高风险变更用金丝雀，新旧版本不能共存时用蓝绿。
 
@@ -166,7 +179,7 @@ description: 分支与评审、CI/CD、制品与供应链、发布策略与回�
 
 → 详见 [发布策略](/devops/7_release_strategy#一、发布方式全景)、[渐进式交付](/devops/7_release_strategy#五、渐进式交付-argo-rollouts)
 
-### Q12：Feature Flag（功能开关）解决什么问题？有什么成本？
+### Q13：Feature Flag（功能开关）解决什么问题？有什么成本？
 
 **一句话**：开关把「部署」和「发布」分开：代码先上线但默认关闭，再按用户、租户、比例逐步打开，出问题关开关就止损，比回滚部署快得多。
 
@@ -178,7 +191,7 @@ description: 分支与评审、CI/CD、制品与供应链、发布策略与回�
 
 → 详见 [环境管理 · 功能开关](/devops/6_env_management#五、功能开关-feature-flag)、[发布策略](/devops/7_release_strategy#六、功能开关与暗发布)
 
-### Q13：发布出问题怎么回滚？数据库变更怎么保证能回滚？
+### Q14：发布出问题怎么回滚？数据库变更怎么保证能回滚？
 
 **一句话**：第一原则是「代码可以随时退，数据不能退」；代码按发布方式各有回滚手段，表结构按「先扩展后收缩」演进，让回滚代码时不需要回滚数据。
 
@@ -192,7 +205,7 @@ description: 分支与评审、CI/CD、制品与供应链、发布策略与回�
 
 → 详见 [发布策略](/devops/7_release_strategy#八、回滚)
 
-### Q14：DORA 指标有哪些？怎么用？
+### Q15：DORA 指标有哪些？怎么用？
 
 **一句话**：DORA 是衡量软件交付效能的通用标尺，目前五项：三项看吞吐（快不快），两项看不稳定性（稳不稳），研究结论是两者并不冲突。
 

@@ -47,9 +47,22 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 
 → 详见 [JUnit 6 与参数化测试](/testing/1_junit#五、覆盖率与变异测试)
 
+### Q4：依赖当前时间和随机数的代码怎么测？测试数据怎么造才不乱？
+
+**一句话**：不让代码自己去取系统时间和随机数，而是把 `Clock`、`RandomGenerator` 注入进来：生产环境传真实的，测试传固定时刻、固定返回值的，结果就能稳定重复。测试数据用构建器造：每个字段都有合法而「无聊」的默认值，测试里只写它关心的那一两个字段。
+
+- 时间：代码里写 `LocalDateTime.now(clock)` 而不是 `now()`，测试用 `Clock.fixed(...)` 固定在某一刻
+- Spring 集成测试用 `@TestBean` 替换容器里的 `Clock` Bean；很多测试类都要固定时钟时，写一个 JUnit 扩展配一个 `@FixedClock` 注解
+- 构建器：默认值合法，测试只覆盖要验证的字段，一眼就能看出这个测试在测什么
+- 断言用 AssertJ：金额用 `isEqualByComparingTo`（`0.10` 和 `0.1` 视为相等），异常用 `assertThatThrownBy`，多个字段用软断言一次看到全部失败
+
+**常见坑**：测试里按「当前日期 + 1 天」算预期值，跨天、跨月或换到 CI 机器的时区就随机失败。
+
+→ 详见 [AssertJ、测试数据与时间控制](/testing/2_assertj#二、时间与随机数)、[AssertJ、测试数据与时间控制](/testing/2_assertj#三、测试数据构建器)
+
 ## 二、Mock 与测试替身
 
-### Q4：Mock、Stub、Spy、Fake 有什么区别？
+### Q5：Mock、Stub、Spy、Fake 有什么区别？
 
 **一句话**：它们都是测试替身（顶替真实依赖的对象），区别在于怎么用：Stub 喂返回值、Mock 验证调用、Spy 包住真实对象局部改写、Fake 是能真正工作的轻量实现。
 
@@ -65,7 +78,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 
 → 详见 [测试替身与 Mockito 基础](/testing/3_mockito#_1、五种替身)
 
-### Q5：什么时候不该用 Mock？
+### Q6：什么时候不该用 Mock？
 
 **一句话**：依赖越稳定、越容易构造，Mock 越不划算；值对象、自己写的纯计算类、不属于你的第三方类型，都不该 Mock。
 
@@ -78,7 +91,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 
 → 详见 [Mockito 进阶](/testing/4_mockito_advanced#一、fake-与「什么时候不要-mock」)
 
-### Q6：为什么说 `mockStatic` / `mockConstruction` 是坏味道？
+### Q7：为什么说 `mockStatic` / `mockConstruction` 是坏味道？
 
 **一句话**：需要它们，说明依赖是写死在代码里的（静态调用、方法内 `new`），调用方没法替换；正确做法是改成注入，而不是靠工具硬改。
 
@@ -90,7 +103,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 
 → 详见 [Mockito 进阶](/testing/4_mockito_advanced#_3、为什么是坏味道)
 
-### Q7：`@MockitoBean` 和 `@Mock` 有什么区别？为什么它会拖慢测试？
+### Q8：`@MockitoBean` 和 `@Mock` 有什么区别？为什么它会拖慢测试？
 
 **一句话**：`@Mock` 是纯 Mockito，不启动 Spring；`@MockitoBean` 是在 Spring 上下文里把某个 Bean 换成 Mock，它会参与上下文缓存键，Mock 组合不统一就会反复启动上下文。
 
@@ -105,7 +118,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 
 ## 三、集成与契约测试
 
-### Q8：集成测试为什么推荐 Testcontainers，而不是 H2？
+### Q9：集成测试为什么推荐 Testcontainers，而不是 H2？
 
 **一句话**：集成测试要回答「我的代码和这个中间件配合得对不对」，H2 只是长得像，方言、函数、锁行为都和生产不同，容易「测试绿、上线红」。
 
@@ -120,7 +133,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 
 → 详见 [集成测试](/testing/6_integration_test#二、依赖怎么替代-三种方式)
 
-### Q9：Flaky 测试是什么？怎么治理？
+### Q10：Flaky 测试是什么？怎么治理？
 
 **一句话**：代码没变、结果时红时绿的测试；危害是团队养成「红了就重跑」，真回归也被放过，所以要找根因、隔离，而不是重跑掩盖。
 
@@ -132,7 +145,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 
 → 详见 [集成测试](/testing/6_integration_test#五、flaky-测试治理)
 
-### Q10：Maven 的 Surefire 和 Failsafe 有什么区别？
+### Q11：Maven 的 Surefire 和 Failsafe 有什么区别？
 
 **一句话**：Surefire 在 `test` 阶段跑单元测试、失败立刻中断；Failsafe 在 `integration-test` 阶段跑集成测试，失败先记下、等清理完成后在 `verify` 阶段再判定。
 
@@ -143,7 +156,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 
 → 详见 [集成测试](/testing/6_integration_test#_1、为什么要两个插件)
 
-### Q11：什么是消费者驱动契约？Spring Cloud Contract 和 Pact 怎么选？
+### Q12：什么是消费者驱动契约？Spring Cloud Contract 和 Pact 怎么选？
 
 **一句话**：把调用方「以为的接口」写成双方都要遵守的契约，调用方用契约生成的桩测试，提供方用同一份契约在 CI 里验证实现，不用部署对方就能发现接口不兼容。
 
@@ -153,11 +166,24 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 - Pact：契约由消费者测试生成，发到 Pact Broker，多语言，自带 can-i-deploy（部署前检查两个版本能否一起上线）
 - 选型：纯 JVM 且已在用 SCC 就继续；多语言或新引入优先 Pact；外部客户调用改用 OpenAPI + 破坏性变更检查
 
-→ 详见 [契约测试](/testing/9_contract_test#三、两者怎么选)
+→ 详见 [契约测试](/testing/9_contract_test#三、两者怎么选)、[Spring Cloud Contract](/testing/10_spring_cloud_contract)、[Pact JVM](/testing/11_pact)
+
+### Q13：调用第三方 HTTP 接口的代码怎么测？WireMock 和 Mockito 怎么分工？
+
+**一句话**：分两层测。业务逻辑依赖自己定义的接口（如 `PaymentClient`），用 Mockito 把这个接口 Mock 掉；接口的 HTTP 实现（拼 URL、请求头、JSON、超时和错误处理）用 WireMock 起一个真实的 HTTP 服务端来测。直接 Mock HTTP 客户端，序列化和超时这类问题一个也测不出来。
+
+- 端口用 `dynamicPort()` 避免冲突，Spring 测试里用 `@DynamicPropertySource` 把 `wm.baseUrl()` 注入配置
+- 请求体按 JSON 语义比较（`equalToJson`），字段顺序、空格不同不算失败
+- 故障模拟：`withFixedDelay` 测超时，`serviceUnavailable()` 测 503，`withFault` 测连接被重置
+- Spring Boot 项目引 `wiremock-standalone`，避开 Jetty 版本冲突
+
+**常见坑**：WireMock 的桩是自己写的，对方接口改了它也发现不了；服务双方都在团队内时用契约测试兜住。
+
+→ 详见 [WireMock](/testing/8_wiremock#一、mockito-和-wiremock-的分工)、[契约测试](/testing/9_contract_test)
 
 ## 四、TDD 与性能测试
 
-### Q12：TDD 的红-绿-重构是什么？什么时候值得用？
+### Q14：TDD 的红-绿-重构是什么？什么时候值得用？
 
 **一句话**：先写一个会失败的测试（红），用最快的方式让它通过（绿），再在测试保护下整理代码（重构），每轮几分钟；规则复杂、生命周期长的核心代码最划算。
 
@@ -171,7 +197,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 
 → 详见 [TDD 测试驱动开发](/testing/5_tdd#五、什么时候用-tdd)
 
-### Q13：负载测试、压力测试、浸泡测试有什么区别？
+### Q15：负载测试、压力测试、浸泡测试有什么区别？
 
 **一句话**：工具一样，回答的问题不同：负载看预期峰值下达不达标，压力看超过峰值后怎么退化、能否恢复，浸泡看长时间运行会不会泄漏或衰减。
 
@@ -186,7 +212,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 
 → 详见 [性能测试](/testing/12_performance_test#一、六类性能测试)
 
-### Q14：开放模型和闭合模型有什么区别？什么是协调遗漏？
+### Q16：开放模型和闭合模型有什么区别？什么是协调遗漏？
 
 **一句话**：闭合模型固定并发用户数、收到响应才发下一个；开放模型按固定速率发请求、不管上一个回没回。闭合模型在系统卡顿时自己也停了，慢请求没被记录，这就是协调遗漏，会让 P99 看起来比真实好得多。
 
@@ -198,9 +224,26 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 
 → 详见 [性能测试](/testing/12_performance_test#_1、协调遗漏)
 
+### Q17：压测工具 k6、Gatling、JMeter 怎么选？
+
+**一句话**：研发自测和 CI 里的性能门禁选 k6；Java 团队想把压测脚本和业务代码放在同一个仓库、同一套构建里，选 Gatling；要压多种协议，或者手里已经有大量 .jmx 脚本，选 JMeter；只想快速摸一下单个接口的上限，用 wrk2。
+
+| 工具 | 脚本 | 负载模型 | 能否直接当 CI 门禁 |
+|------|------|---------|------------------|
+| k6 | JavaScript / TypeScript | 开放、闭合都内置 | 能，阈值不达标即非零退出 |
+| Gatling | Java / Kotlin DSL | 开放、闭合都内置 | 能，断言失败即模拟失败 |
+| JMeter | 图形界面编辑的 .jmx | 默认闭合，开放模型为实验性 | 要自己解析结果 |
+
+- 在线接口按到达率压（开放模型）：k6 用到达率执行器，Gatling 用 `injectOpen`
+- JMeter 压测时用命令行的非 GUI 模式，参数用 `-J` 传入
+
+**常见坑**：用线程数固定的闭合模型压在线接口，系统一变慢，发出去的请求也跟着变少，测出来的结果偏乐观。
+
+→ 详见 [Gatling 与 JMeter](/testing/14_gatling_jmeter#_4、工具怎么选)、[k6 实战](/testing/13_k6)
+
 ## 五、接口自动化与端到端测试
 
-### Q15：接口自动化、端到端测试和集成测试、契约测试有什么区别？
+### Q18：接口自动化、端到端测试和集成测试、契约测试有什么区别？
 
 **一句话**：集成测试和应用在同一个 JVM 里跑，接口自动化和 E2E 打的是已经部署好、单独运行的服务；契约测试只管两个服务之间的格式兼容。
 
@@ -213,7 +256,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 
 → 详见 [接口自动化与端到端测试](/testing/15_api_e2e_test#_2、和集成测试、契约测试的边界)
 
-### Q16：E2E 测试怎么写才稳定？
+### Q19：E2E 测试怎么写才稳定？
 
 **一句话**：定位用专门的测试属性，等待交给框架的自动等待，数据每个用例自己造、自己删，失败靠 trace 回放来查。
 
@@ -225,7 +268,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 
 → 详见 [接口自动化与端到端测试](/testing/15_api_e2e_test#四、端到端测试-playwright-for-java)
 
-### Q17：多人共用的测试环境里，自动化测试的数据怎么准备和清理？
+### Q20：多人共用的测试环境里，自动化测试的数据怎么准备和清理？
 
 **一句话**：自己造、自己用、自己删，不依赖环境里「现成」的数据，所有数据带上本次运行的唯一前缀。
 
@@ -237,7 +280,7 @@ description: 测试分层、单元测试、测试替身、Testcontainers、Flaky
 
 → 详见 [接口自动化与端到端测试](/testing/15_api_e2e_test#_2、数据准备与清理)
 
-### Q18：接口和 E2E 测试在 CI/CD 里怎么分层执行？失败重试可以开吗？
+### Q21：接口和 E2E 测试在 CI/CD 里怎么分层执行？失败重试可以开吗？
 
 **一句话**：越早的阶段跑得越少越快——PR 跑冒烟、合并后跑全量、发布后跑冒烟和持续拨测；重试只是止血，重跑通过的次数要当指标盯着。
 

@@ -602,7 +602,7 @@ Mono.fromCallable(() -> legacyClient.fetch(id)).subscribeOn(Schedulers.boundedEl
 
 **常见坑**：Sa-Token 的注解靠 `SaInterceptor` 解析，没注册这个拦截器，`@SaCheckLogin` 等注解全都不生效。
 
-→ 详见 [安全框架对比](/spring/10_auth_framework#四、选型建议)
+→ 详见 [安全框架对比](/spring/10_auth_framework#四、选型建议)、[Sa-Token](/spring/10_sa_token)
 
 ### Q44：Keycloak 接入 OIDC 时如何实现单点登出？登录应用里为什么拿不到角色？
 
@@ -627,9 +627,27 @@ Mono.fromCallable(() -> legacyClient.fetch(id)).subscribeOn(Schedulers.boundedEl
 
 → 详见 [Spring Authorization Server](/spring/13_authorization_server)、[OAuth2](/security/2_oauth2)
 
+### Q46：企业内部系统要接统一登录，LDAP、CAS、SAML2、OIDC 怎么选？
+
+**一句话**：先把 LDAP 和另外三个分开：LDAP 只是统一的账号库，用户在每个系统里还是要各输一次密码；CAS、SAML2、OIDC 才是真正的单点登录，登录一次，各系统凭票据或令牌免登。新系统优先 OIDC，对接老系统和企业身份平台时，按对方支持的协议来。
+
+| 协议 | Spring 扮演的角色 | 典型对接方 |
+|------|------------------|-----------|
+| LDAP | 用统一账号库认证 | OpenLDAP、AD |
+| CAS | CAS Client | Apereo CAS |
+| SAML2 | Service Provider | ADFS、Okta、企业 IdP |
+| OIDC | OIDC Client | Keycloak、Okta、Entra ID |
+
+- Boot 4 的 OAuth2 相关 starter 改名为 `spring-boot-starter-security-oauth2-*`，旧名还能用但已废弃
+- 对接 AD 域控用 `ActiveDirectoryLdapAuthenticationProvider`
+- SAML2 要在身份平台侧登记回调地址（ACS）和应用标识，断言里的组属性映射成 `ROLE_xxx`
+- 想给自家各子系统自建认证中心，用 Spring Authorization Server
+
+→ 详见 [SSO 协议接入：LDAP、CAS 与 SAML2](/spring/11_sso_protocols#一、接入方式速览)、[Spring Authorization Server](/spring/13_authorization_server)
+
 ## 九、批处理与集成
 
-### Q46：Spring Batch 中 JobInstance 与 JobExecution 有什么区别？失败的作业如何从断点续跑？
+### Q47：Spring Batch 中 JobInstance 与 JobExecution 有什么区别？失败的作业如何从断点续跑？
 
 **一句话**：作业名 + 关键参数确定一个 JobInstance，代表一次逻辑上的运行（如「6 月 1 日的对账」）；每次启动是一个 JobExecution，一个实例可以执行多次。已成功的实例不能再跑，失败的可以重启。
 
@@ -641,7 +659,7 @@ Mono.fromCallable(() -> legacyClient.fetch(id)).subscribeOn(Schedulers.boundedEl
 
 → 详见 [Spring Batch 批处理](/spring/14_batch#六、重启语义)
 
-### Q47：在 Boot 项目里加 `@EnableBatchProcessing` 会发生什么？
+### Q48：在 Boot 项目里加 `@EnableBatchProcessing` 会发生什么？
 
 **一句话**：Boot 的批处理自动配置会整个退出，`spring.batch.*` 配置全部失效，元数据表也不会自动创建；Batch 6 下还会得到一个什么都不存的作业仓库，重启和防重复执行全部失效，而且不报任何错。
 
@@ -651,7 +669,7 @@ Mono.fromCallable(() -> legacyClient.fetch(id)).subscribeOn(Schedulers.boundedEl
 
 → 详见 [Spring Batch 批处理](/spring/14_batch#_2、陷阱-不要加-enablebatchprocessing)
 
-### Q48：Chunk 步骤中 filter 与 skip 有什么区别？
+### Q49：Chunk 步骤中 filter 与 skip 有什么区别？
 
 **一句话**：filter 是业务上「这条不要」：Processor 返回 null，这条不会写出，计入 `filterCount`；skip 是「这条出错了但可以容忍」：抛出配置为可跳过的异常，计入 `skipCount`，超过上限作业失败。
 
@@ -661,7 +679,7 @@ Mono.fromCallable(() -> legacyClient.fetch(id)).subscribeOn(Schedulers.boundedEl
 
 → 详见 [Spring Batch 批处理](/spring/14_batch#_3、itemprocessor-校验与清洗)
 
-### Q49：Spring Batch 有哪些扩展方式（多线程 Step、分区、远程分块）？
+### Q50：Spring Batch 有哪些扩展方式（多线程 Step、分区、远程分块）？
 
 **一句话**：按成本从低到高：多线程 Step → 并行执行互不依赖的 Step → 分区（按 ID 范围切成多份并行处理）→ 远程分块 / 远程分区（通过消息把工作分给其他进程）。
 
@@ -672,7 +690,7 @@ Mono.fromCallable(() -> legacyClient.fetch(id)).subscribeOn(Schedulers.boundedEl
 
 → 详见 [Spring Batch 批处理](/spring/14_batch#七、扩展与性能)
 
-### Q50：Spring Integration 与 Spring Cloud Stream、Apache Camel 是什么关系？如何选择？
+### Q51：Spring Integration 与 Spring Cloud Stream、Apache Camel 是什么关系？如何选择？
 
 **一句话**：Spring Integration 是企业集成模式的 Spring 实现，用来搭建对接文件、数据库、HTTP、FTP、MQ 的集成管道；Spring Cloud Stream 是建在它之上的，专门做服务之间的消息收发；Apache Camel 是同类的独立框架，支持的组件最多。
 
@@ -687,7 +705,7 @@ Mono.fromCallable(() -> legacyClient.fetch(id)).subscribeOn(Schedulers.boundedEl
 
 ## 十、版本演进
 
-### Q51：Spring Framework 5 → 6 → 7 有哪些关键变化？
+### Q52：Spring Framework 5 → 6 → 7 有哪些关键变化？
 
 **一句话**：6.0 是破坏性升级（要求 JDK 17，`javax` 包名改成 `jakarta`）；7.0 主要是整理（Jakarta EE 11、默认 Jackson 3、空安全注解），新功能集中在 HTTP 客户端、API 版本控制和内置重试。
 
@@ -702,7 +720,7 @@ Mono.fromCallable(() -> legacyClient.fetch(id)).subscribeOn(Schedulers.boundedEl
 
 → 详见 [Spring 总览](/spring/0_overview#_2、版本演进)、[Spring Boot 版本演进](/spring-boot/14_versions)
 
-### Q52：`RestTemplate`、`RestClient`、`WebClient`、HTTP Service Clients 怎么选？
+### Q53：`RestTemplate`、`RestClient`、`WebClient`、HTTP Service Clients 怎么选？
 
 **一句话**：同步调用用 `RestClient`；调用的接口多、想写成 Java 接口的用 HTTP Service Clients（`@HttpExchange`）；响应式项目用 `WebClient`；`RestTemplate` 只维护老代码。
 
@@ -719,7 +737,7 @@ Mono.fromCallable(() -> legacyClient.fetch(id)).subscribeOn(Schedulers.boundedEl
 
 → 详见 [Web 开发](/spring-boot/2_web_dev#七、http-客户端)、[服务调用](/service-governance/3_communication)
 
-### Q53：Framework 7 内置的 `@Retryable` 与 Spring Retry 有什么区别？`@ConcurrencyLimit` 为什么和虚拟线程有关？
+### Q54：Framework 7 内置的 `@Retryable` 与 Spring Retry 有什么区别？`@ConcurrencyLimit` 为什么和虚拟线程有关？
 
 **一句话**：Framework 7 把重试功能直接放进了 Spring 核心，用 `@EnableResilientMethods` 开启，不再需要 Spring Retry（已停止维护）。`@ConcurrencyLimit` 限制同时进入方法的线程数，主要用来给虚拟线程加上并发上限。
 
