@@ -302,4 +302,4 @@ if (rows == 0) return;
 - MySQL 分区键与主键、唯一键的约束：[https://dev.mysql.com/doc/refman/8.4/en/partitioning-limitations-partitioning-keys-unique-keys.html](https://dev.mysql.com/doc/refman/8.4/en/partitioning-limitations-partitioning-keys-unique-keys.html)
 - Redis keyspace 通知（过期事件的触发时机）：[https://redis.io/docs/latest/develop/pubsub/keyspace-notifications/](https://redis.io/docs/latest/develop/pubsub/keyspace-notifications/)
 
-> 下一篇：[海量数据架构选型](./26_big_data) —— 存储扩展、深分页与预计算、日志链路与 ES 写入、Flink 实时聚合、HyperLogLog UV 统计。
+> 下一篇：[风控系统](./25_risk_control) —— 事前事中事后、决策接口超时与失败策略、规则与名单热更新、滑动窗口特征、设备指纹与团伙图谱、处置手段、误杀度量
