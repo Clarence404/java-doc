@@ -488,4 +488,4 @@ CREATE TABLE user_notify_pref (
 - RocketMQ 定时 / 延时消息：[https://rocketmq.apache.org/docs/featureBehavior/02delaymessage/](https://rocketmq.apache.org/docs/featureBehavior/02delaymessage/)
 - Redis EVAL 与脚本：[https://redis.io/docs/latest/develop/interact/programmability/eval-intro/](https://redis.io/docs/latest/develop/interact/programmability/eval-intro/)
 
-> 下一篇：[附近的人](./20_geo_nearby) —— Redis GEO、Geohash 九宫格、过期清理、司机派单与位置隐私。
+> 下一篇：[协同编辑](./20_collab_edit) —— OT 与 CRDT、操作日志与版本号、按文档路由与广播、离线合并、快照与历史版本、光标与在线状态、容量估算

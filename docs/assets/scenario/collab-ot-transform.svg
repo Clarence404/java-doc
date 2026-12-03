@@ -1,0 +1,61 @@
+<svg viewBox="0 0 680 414" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif" font-size="12">
+  <style>
+    :root {
+      --fg:#1a1a2e; --muted:#6b7280; --bg:#f8f9fc; --card:#ffffff; --border:#e2e8f0;
+      --p:#6366f1; --b:#0284c7; --g:#059669; --y:#d97706; --r:#dc2626;
+    }
+    :root[data-theme="dark"] {
+      --fg:#e5e7eb; --muted:#9ca3af; --bg:#1a1a2e; --card:#252540; --border:#3a3a5c;
+      --p:#818cf8; --b:#38bdf8; --g:#34d399; --y:#fbbf24; --r:#f87171;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg:#e5e7eb; --muted:#9ca3af; --bg:#1a1a2e; --card:#252540; --border:#3a3a5c;
+        --p:#818cf8; --b:#38bdf8; --g:#34d399; --y:#fbbf24; --r:#f87171;
+      }
+    }
+    .layer { fill:var(--card); stroke-width:1.5; }
+    .name { font-weight:600; font-size:13px; }
+    .sub { fill:var(--muted); font-size:11px; }
+    .warn { fill:var(--r); font-size:11px; }
+    .arr { stroke:var(--muted); stroke-width:1.6; fill:none; marker-end:url(#a); }
+  </style>
+  <defs>
+    <marker id="a" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <polygon points="0 0,7 3.5,0 7" fill="var(--muted)"/>
+    </marker>
+  </defs>
+  <text x="340" y="26" text-anchor="middle" font-weight="700" font-size="14" fill="var(--fg)">OT：并发操作经过变换后收敛</text>
+
+  <rect class="layer" x="40" y="44" width="600" height="60" rx="8" stroke="var(--p)"/>
+  <text class="name" x="340" y="70" text-anchor="middle" fill="var(--p)">初始文档 abc，A 和 B 都基于版本 5</text>
+  <text class="sub" x="340" y="88" text-anchor="middle">两人同时编辑，各自先在本地执行，再把操作发给服务端</text>
+  <line class="arr" x1="185" y1="104" x2="185" y2="132"/>
+  <line class="arr" x1="495" y1="104" x2="495" y2="132"/>
+
+  <rect class="layer" x="40" y="134" width="290" height="60" rx="8" stroke="var(--b)"/>
+  <text class="name" x="185" y="160" text-anchor="middle" fill="var(--b)">A：insert(1, "X")</text>
+  <text class="sub" x="185" y="178" text-anchor="middle">本地变为 aXbc，服务端定为版本 6</text>
+
+  <rect class="layer" x="350" y="134" width="290" height="60" rx="8" stroke="var(--y)"/>
+  <text class="name" x="495" y="160" text-anchor="middle" fill="var(--y)">B：delete(2)，删掉 c</text>
+  <text class="sub" x="495" y="178" text-anchor="middle">本地变为 ab，晚到一步，排在 A 之后</text>
+  <line class="arr" x1="185" y1="194" x2="185" y2="222"/>
+  <line class="arr" x1="495" y1="194" x2="495" y2="222"/>
+
+  <rect class="layer" x="40" y="224" width="290" height="80" rx="8" stroke="var(--b)"/>
+  <text class="name" x="185" y="248" text-anchor="middle" fill="var(--b)">A 收到 B 的操作</text>
+  <text class="sub" x="185" y="268" text-anchor="middle">服务端已变换为 delete(3)：aXbc → aXb</text>
+  <text class="warn" x="185" y="288" text-anchor="middle">不变换直接 delete(2) 会删掉 b，得到 aXc</text>
+
+  <rect class="layer" x="350" y="224" width="290" height="80" rx="8" stroke="var(--y)"/>
+  <text class="name" x="495" y="248" text-anchor="middle" fill="var(--y)">B 收到 A 的操作</text>
+  <text class="sub" x="495" y="268" text-anchor="middle">插入点在删除点之前，insert(1, "X") 不变</text>
+  <text class="sub" x="495" y="288" text-anchor="middle">ab → aXb</text>
+  <line class="arr" x1="185" y1="304" x2="185" y2="332"/>
+  <line class="arr" x1="495" y1="304" x2="495" y2="332"/>
+
+  <rect class="layer" x="40" y="334" width="600" height="60" rx="8" stroke="var(--g)"/>
+  <text class="name" x="340" y="360" text-anchor="middle" fill="var(--g)">两端收敛为 aXb</text>
+  <text class="sub" x="340" y="378" text-anchor="middle">服务端给出唯一顺序：A 的操作是版本 6，B 的操作变换后是版本 7</text>
+</svg>
