@@ -30,9 +30,9 @@ description: 不丢的两档定义、设备留副本等回执、写入总线后�
 
 后三跳都在平台自己手里，e2e 验证过杀 server、杀 transport 都不丢。**唯一守不住的是第一跳**：PUBACK 由 EMQX 发出，而 EMQX 把消息交给 transport 之前如果被强杀，这条已确认的消息就没了。所以端到端的兜底只能交给设备，这是 V0.2-R2 做的事。
 
-![可靠上报的确认链路（下半部分为已被身份池多活取代的单活接管）](../../assets/iot/conduit-reliable-uplink.svg)
+![可靠上报的确认链路与实例接管](../../assets/iot/conduit-reliable-uplink.svg)
 
-图中 ①～⑦ 的确认链路至今不变。「transport 主实例持有 Redis 选主锁」和下半部分的主备接管是 2026-11-19 之前的单活设计，现在由持有对应 MQTT 身份的任一 transport 实例接收，实例宕机后由其他实例接管它的身份，见第六节。
+上半部分是 ①～⑦ 的确认链路：消息由持有对应 MQTT 身份的那个 transport 实例接收。下半部分是实例崩溃后的接管：它持有的身份租约 15 秒后过期，其他实例在下一次检查时按配额抢走这些身份，用同一个 clientId 重连，EMQX 会话里排队的消息随之补发。2026-11-19 之前是单活选主、由备实例整体接管，见第六节；身份池的设计见 [transport 多活与连接风暴](./3_transport_multi_active)。
 
 MQTT QoS 与会话的通用原理见 [通信协议](../1_basics/1_protocol)，客户端侧的写法见 [MQTT 客户端](../2_access/3_mqtt_client)，这里只讲 Conduit 的取舍。
 

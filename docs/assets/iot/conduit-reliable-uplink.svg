@@ -27,7 +27,7 @@
       <polygon points="0 0,7 3.5,0 7" fill="var(--g)"/>
     </marker>
   </defs>
-  <text x="420" y="24" text-anchor="middle" font-weight="700" font-size="14" fill="var(--fg)">可靠上报的确认链路与主备接管</text>
+  <text x="420" y="24" text-anchor="middle" font-weight="700" font-size="14" fill="var(--fg)">可靠上报的确认链路与实例接管</text>
 
   <rect class="box" x="20" y="50" width="140" height="60" stroke="var(--g)"/>
   <text class="lbl" x="90" y="76" text-anchor="middle" fill="var(--g)">设备</text>
@@ -36,8 +36,8 @@
   <text class="lbl" x="310" y="76" text-anchor="middle" fill="var(--y)">EMQX</text>
   <text class="sub" x="310" y="94" text-anchor="middle">内存持久会话 · mqueue</text>
   <rect class="box" x="460" y="50" width="140" height="60" stroke="var(--p)"/>
-  <text class="lbl" x="530" y="76" text-anchor="middle" fill="var(--p)">transport 主实例</text>
-  <text class="sub" x="530" y="94" text-anchor="middle">持有 Redis 选主锁</text>
+  <text class="lbl" x="530" y="76" text-anchor="middle" fill="var(--p)">transport 实例</text>
+  <text class="sub" x="530" y="94" text-anchor="middle">持有该身份的租约</text>
   <rect class="box" x="680" y="50" width="140" height="60" stroke="var(--b)"/>
   <text class="lbl" x="750" y="76" text-anchor="middle" fill="var(--b)">Redis Streams</text>
   <text class="sub" x="750" y="94" text-anchor="middle">appendfsync always</text>
@@ -62,19 +62,19 @@
   <line class="arr ack" x1="310" y1="420" x2="92" y2="420"/>
   <text class="sub" x="201" y="412" text-anchor="middle">⑦ 回执 QoS 0，设备按 id 删副本</text>
 
-  <text x="420" y="476" text-anchor="middle" font-weight="600" font-size="12" fill="var(--fg)">主实例崩溃后：备实例接管同一组会话</text>
+  <text x="420" y="476" text-anchor="middle" font-weight="600" font-size="12" fill="var(--fg)">某个实例崩溃后：其他实例接管它持有的身份（约 15～17 秒）</text>
   <rect class="box" x="15" y="490" width="180" height="60" stroke="var(--r)"/>
-  <text class="lbl" x="105" y="516" text-anchor="middle" fill="var(--r)">主实例崩溃</text>
-  <text class="sub" x="105" y="534" text-anchor="middle">不再续期，连接断开</text>
+  <text class="lbl" x="105" y="516" text-anchor="middle" fill="var(--r)">实例 A 崩溃</text>
+  <text class="sub" x="105" y="534" text-anchor="middle">心跳与续期停止，连接断开</text>
   <rect class="box" x="225" y="490" width="180" height="60" stroke="var(--y)"/>
-  <text class="lbl" x="315" y="516" text-anchor="middle" fill="var(--y)">锁过期</text>
-  <text class="sub" x="315" y="534" text-anchor="middle">ttl 15 秒，键自动删除</text>
+  <text class="lbl" x="315" y="516" text-anchor="middle" fill="var(--y)">租约过期</text>
+  <text class="sub" x="315" y="534" text-anchor="middle">身份租约 TTL 15 秒</text>
   <rect class="box" x="435" y="490" width="180" height="60" stroke="var(--p)"/>
-  <text class="lbl" x="525" y="516" text-anchor="middle" fill="var(--p)">备实例抢到锁</text>
-  <text class="sub" x="525" y="534" text-anchor="middle">每 2 秒尝试一次 Lua 抢锁</text>
+  <text class="lbl" x="525" y="516" text-anchor="middle" fill="var(--p)">存活实例重算配额</text>
+  <text class="sub" x="525" y="534" text-anchor="middle">每 2 秒检查，抢空闲身份</text>
   <rect class="box" x="645" y="490" width="180" height="60" stroke="var(--g)"/>
-  <text class="lbl" x="735" y="516" text-anchor="middle" fill="var(--g)">接管同一组会话</text>
-  <text class="sub" x="735" y="534" text-anchor="middle">同 clientId 重连，mqueue 补发</text>
+  <text class="lbl" x="735" y="516" text-anchor="middle" fill="var(--g)">接管 A 的身份</text>
+  <text class="sub" x="735" y="534" text-anchor="middle">同 clientId 重连，会话补发</text>
   <line class="arr" x1="195" y1="520" x2="223" y2="520"/>
   <line class="arr" x1="405" y1="520" x2="433" y2="520"/>
   <line class="arr" x1="615" y1="520" x2="643" y2="520"/>
