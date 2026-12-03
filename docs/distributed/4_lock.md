@@ -105,7 +105,24 @@ Redis 主从复制是异步的：
 3. 从节点被提升为新主节点，上面没有这把锁
 4. 客户端 B 加锁成功，A 和 B 同时持锁
 
-`WAIT numreplicas timeout`（以及 Redis 7.2 起的 `WAITAOF`）可以等写入复制到从节点再继续，能缩小窗口，但不能消除：切换时被选中的从节点未必是已确认的那个。
+Redis 在复制时不会对锁做任何特殊处理。能用的手段按代价从低到高：
+
+| 手段 | 作用 | 局限 |
+|------|------|------|
+| 加锁后执行 `WAIT 1 100` | 等这次写入至少复制到 1 个从节点再往下走 | 只能缩小窗口：切换时被选中的从节点未必是已确认的那个；超时返回 0 时要自己决定是否放弃这把锁 |
+| `WAITAOF`（7.2 起） | 还能等写入落到 AOF 文件 | 同上 |
+| `min-replicas-to-write` + `min-replicas-max-lag` | 健康的从节点不够时，主节点直接拒绝写入 | 是整体保护，不能保证某一次加锁已经同步 |
+| Redlock | 多个互相独立的主节点，过半加锁成功才算 | 运维成本高、依赖时钟，仍然需要 Fencing Token，见[第四节](#四、redlock-及其争议) |
+
+能不能接受丢锁，取决于[第一节](#一、为什么需要分布式锁)说的锁的类型：
+
+- **效率锁**：丢一次只是多干一次活（比如同一个定时任务多跑一遍），单个 Redis 加上 `WAIT` 就够了
+- **正确性锁**：两方同时持锁会写坏数据（扣库存、改余额），不能只靠锁本身，要让被保护的资源自己校验：数据库条件更新（`WHERE stock > 0`、版本号）、Fencing Token（Redisson 的 `RFencedLock`），或者换成 ZooKeeper、etcd 这类强一致的协调服务，见[第三节](#三、租约过期与-fencing-token)
+
+两个常见误区：
+
+- **到从节点上查锁是否存在**：读到的可能是还没同步的旧数据；锁的加锁、查询、释放都只走主节点
+- **以为看门狗能防主从丢锁**：看门狗只负责业务没做完时自动续期，管不了切换时锁根本没同步过去
 
 ---
 
@@ -290,7 +307,7 @@ try (Client client = Client.builder().endpoints("http://etcd1:2379").build()) {
 
 - Redis 锁：`SET key token NX PX ttl` 加锁，校验 token 后删除；Redis 8.4+ 用 `DELEX key IFEQ token`，更早版本与 Valkey 用 Lua
 - Redisson 看门狗只在不指定 leaseTime 时生效，按进程存活续期，挡不住 STW 和网络分区造成的租约过期
-- 主从异步复制会在切换时丢锁，`WAIT` 只能缩小窗口
+- 主从异步复制会在切换时丢锁，`WAIT` / `WAITAOF` 只能缩小窗口；效率锁可以接受，正确性锁要靠资源侧的条件更新或 Fencing Token，锁的读写只走主节点
 - 任何基于租约的锁都可能「以为自己持有」，正确性场景要让资源校验 Fencing Token 或用条件更新
 - Redlock 运维成本高且仍需 Fencing，Redisson 已废弃 `RedissonRedLock`
 - ZooKeeper 锁只 Watch 前一个节点，被唤醒后要重新判断；etcd 解锁要传 Lock 返回的持有者 key

@@ -213,7 +213,7 @@ description: 拆分与演进、通信与 RPC、微服务模式、分布式场景
 
 **一句话**：编排式有一个「总指挥」统一调度，流程清楚好监控，适合步骤多、补偿复杂；协同式没有总指挥，各服务听事件自己往下走，适合步骤少。
 
-→ 完整答案见 [分布式基础面试题解答](/interview/16_distributed) Q21；正文详见 [分布式事务](/distributed/5_transaction#四、saga)
+→ 完整答案见 [分布式基础面试题解答](/interview/16_distributed) Q22；正文详见 [分布式事务](/distributed/5_transaction#四、saga)
 
 ### Q18：消费者驱动契约测试解决什么问题？
 
@@ -227,7 +227,7 @@ description: 拆分与演进、通信与 RPC、微服务模式、分布式场景
 
 **一句话**：能不用分布式事务就不用；优先用最终一致方案（Outbox、事务消息、Saga、对账补偿），只有必须同步拿到一致结果的链路才用 TCC、Seata 这类方案。
 
-→ 完整答案见 [分布式基础面试题解答](/interview/16_distributed) Q18；正文详见 [分布式事务](/distributed/5_transaction#九、方案选型)
+→ 完整答案见 [分布式基础面试题解答](/interview/16_distributed) Q19；正文详见 [分布式事务](/distributed/5_transaction#九、方案选型)
 
 ### Q20：微服务接口如何实现幂等？
 

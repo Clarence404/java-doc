@@ -193,7 +193,24 @@ description: CAP 与 PACELC、共识算法、一致性哈希、分布式 ID、�
 
 → 详见 [分布式锁](/distributed/4_lock#三、租约过期与-fencing-token)
 
-### Q15：Redlock 是什么？争议的焦点在哪？
+### Q15：Redis 主从切换时分布式锁会丢吗？怎么处理？
+
+**一句话**：会丢。Redis 复制是异步的，加锁成功后还没同步到从节点，主节点就挂了，从节点升为新主后上面没有这把锁，另一个客户端也能加锁成功，两边同时持锁。Redis 不会对锁做任何特殊处理，只能看业务能不能接受。
+
+| 手段 | 作用 | 局限 |
+|------|------|------|
+| 加锁后 `WAIT 1 100` | 等写入复制到至少 1 个从节点 | 只缩小窗口，被选中的新主未必是确认过的那个 |
+| `min-replicas-to-write` | 健康从节点不够时拒绝写入 | 整体保护，不保证这一次加锁已同步 |
+| Redlock | 多个独立主节点过半加锁 | 运维成本高，仍要 Fencing Token |
+
+- 效率锁（防重复干活）：丢一次只是多跑一遍，单个 Redis 加 `WAIT` 就够
+- 正确性锁（扣库存、改余额）：让资源自己校验，用数据库条件更新或 Fencing Token（Redisson `RFencedLock`），或换 ZooKeeper、etcd
+
+**常见坑**：到从节点上查锁是否存在，读到的可能是旧数据；看门狗只管续期，防不住切换丢锁。
+
+→ 详见 [分布式锁](/distributed/4_lock#_3、主从切换导致锁丢失)
+
+### Q16：Redlock 是什么？争议的焦点在哪？
 
 **一句话**：Redlock 在 5 个相互独立的 Redis 主节点上加锁，多数成功且耗时小于 TTL 才算拿到锁。争议是它依赖「时钟漂移和网络延迟有界」的假设，又没有 Fencing Token，GC 停顿或时钟跳变时仍可能两个客户端同时持锁。
 
@@ -204,7 +221,7 @@ description: CAP 与 PACELC、共识算法、一致性哈希、分布式 ID、�
 
 → 详见 [分布式锁](/distributed/4_lock#四、redlock-及其争议)
 
-### Q16：ZooKeeper 和 etcd 的锁是怎么实现的？ZooKeeper 锁会不会「丢锁」？
+### Q17：ZooKeeper 和 etcd 的锁是怎么实现的？ZooKeeper 锁会不会「丢锁」？
 
 **一句话**：ZooKeeper 用临时顺序节点：序号最小者得锁，其余只 Watch 紧邻的前一个节点；etcd 用租约 + 按 `CreateRevision` 排队。两者都基于租约，同样会在停顿时失效。
 
@@ -215,7 +232,7 @@ description: CAP 与 PACELC、共识算法、一致性哈希、分布式 ID、�
 
 → 详见 [分布式锁](/distributed/4_lock#五、zookeeper-分布式锁)
 
-### Q17：分布式锁有哪些常见坑？秒杀扣库存为什么不该靠锁？
+### Q18：分布式锁有哪些常见坑？秒杀扣库存为什么不该靠锁？
 
 **一句话**：最常见的是锁和事务边界错位、没拿到锁也去解锁、锁粒度过粗；秒杀用一把锁会把所有请求串行化，吞吐被锁的往返时间卡死。
 
@@ -229,7 +246,7 @@ description: CAP 与 PACELC、共识算法、一致性哈希、分布式 ID、�
 
 ## 五、分布式事务
 
-### Q18：分布式事务有哪些方案？怎么选？
+### Q19：分布式事务有哪些方案？怎么选？
 
 **一句话**：第一步是尽量不产生分布式事务（调整服务边界）；能异步的用本地消息表或事务消息；必须同步拿结果时，资金类用 TCC，内部非热点业务可用 Seata AT；长流程用 Saga。
 
@@ -247,7 +264,7 @@ description: CAP 与 PACELC、共识算法、一致性哈希、分布式 ID、�
 
 → 详见 [分布式事务](/distributed/5_transaction#九、方案选型)
 
-### Q19：2PC / XA 有什么问题？3PC 解决了吗？
+### Q20：2PC / XA 有什么问题？3PC 解决了吗？
 
 **一句话**：2PC 分准备和提交两阶段，参与者从 Prepare 到 Commit 一直持有锁；协调者在发出决议前宕机，参与者只能干等。3PC 引入超时默认提交，分区时反而会不一致，工程上几乎没人用。
 
@@ -258,7 +275,7 @@ description: CAP 与 PACELC、共识算法、一致性哈希、分布式 ID、�
 
 → 详见 [分布式事务](/distributed/5_transaction#二、2pc-与-xa)
 
-### Q20：TCC 是什么？空回滚、幂等、悬挂怎么处理？
+### Q21：TCC 是什么？空回滚、幂等、悬挂怎么处理？
 
 **一句话**：TCC 是业务层的两阶段：Try 冻结资源，Confirm 用掉冻结的资源，Cancel 释放；网络超时和重试会让三个接口乱序或重复到达，要靠一张事务控制表兜住。
 
@@ -274,7 +291,7 @@ description: CAP 与 PACELC、共识算法、一致性哈希、分布式 ID、�
 
 → 详见 [分布式事务](/distributed/5_transaction#三、tcc)
 
-### Q21：Saga 某一步失败时补偿哪些步骤？编排与协同怎么选？和 TCC 有什么区别？
+### Q22：Saga 某一步失败时补偿哪些步骤？编排与协同怎么选？和 TCC 有什么区别？
 
 **一句话**：Saga 把长事务拆成 T1…Tn，Ti 失败时它自己的本地事务已回滚，逆序补偿**已完成**的步骤（C(i-1) → … → C1）。补偿要幂等、可重试直到成功、允许空补偿。
 
@@ -290,7 +307,7 @@ description: CAP 与 PACELC、共识算法、一致性哈希、分布式 ID、�
 
 → 详见 [分布式事务](/distributed/5_transaction#四、saga)
 
-### Q22：Seata AT 的原理是什么？全局锁和读隔离是怎样的？回滚什么时候会失败？
+### Q23：Seata AT 的原理是什么？全局锁和读隔离是怎样的？回滚什么时候会失败？
 
 **一句话**：一阶段解析 SQL 记录前后镜像写 `undo_log`，与业务 SQL 同一本地事务，拿到全局锁后提交；二阶段提交时只异步删 `undo_log`，回滚时用前镜像生成反向 SQL。
 
@@ -304,7 +321,7 @@ description: CAP 与 PACELC、共识算法、一致性哈希、分布式 ID、�
 
 → 详见 [分布式事务](/distributed/5_transaction#_3、at-模式)；Spring Cloud 中的依赖与配置见 [服务治理面试题解答](/interview/18_service_governance#q23-seata-在-spring-cloud-中怎么接入-有哪些常见坑)
 
-### Q23：Seata 的 AT、TCC、Saga、XA 怎么选？
+### Q24：Seata 的 AT、TCC、Saga、XA 怎么选？
 
 **一句话**：想零侵入快速落地用 AT（避开热点行）；资金类、非关系型资源用 TCC；长流程、遗留系统用 Saga；要强一致且并发低用 XA。
 
@@ -320,7 +337,7 @@ description: CAP 与 PACELC、共识算法、一致性哈希、分布式 ID、�
 
 → 详见 [分布式事务](/distributed/5_transaction#_2、四种模式)
 
-### Q24：怎么用消息实现最终一致？RocketMQ 事务消息回查查不到记录时该返回什么？
+### Q25：怎么用消息实现最终一致？RocketMQ 事务消息回查查不到记录时该返回什么？
 
 **一句话**：不在数据库事务里直接发 MQ；用本地消息表（业务表和消息表同一本地事务，投递任务发 MQ）或 RocketMQ 事务消息（半消息 + 本地事务 + 回查），消费端幂等。
 
@@ -333,7 +350,7 @@ description: CAP 与 PACELC、共识算法、一致性哈希、分布式 ID、�
 
 ## 六、会话与调度
 
-### Q25：分布式 Session 有哪些方案？Spring Session 和 JWT 怎么选？
+### Q26：分布式 Session 有哪些方案？Spring Session 和 JWT 怎么选？
 
 **一句话**：主流是集中存储（Spring Session + Redis），所有实例共享会话、可随时失效；JWT 无状态、适合移动端和开放 API，但签发后难以主动失效。
 
@@ -351,7 +368,7 @@ description: CAP 与 PACELC、共识算法、一致性哈希、分布式 ID、�
 
 → 详见 [分布式会话](/distributed/6_session#四、方案对比)、[JWT 令牌机制](/security/1_jwt)
 
-### Q26：多实例下 `@Scheduled` 重复执行怎么解决？XXL-JOB 怎么保证只执行一次？
+### Q27：多实例下 `@Scheduled` 重复执行怎么解决？XXL-JOB 怎么保证只执行一次？
 
 **一句话**：每个实例的 `@Scheduled` 都会触发，任务被执行 N 次。只要「只执行一次」用 ShedLock 抢锁执行；需要管理界面、手动触发、失败重试、告警、分片时上调度平台（XXL-JOB、ElasticJob、PowerJob），由调度中心决定何时触发、交给哪个执行器。
 

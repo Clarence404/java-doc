@@ -304,7 +304,7 @@ description: Nacos、网关、OpenFeign、Sentinel、Seata、Stream、链路追�
 - 配置：`tx-service-group` 经 `vgroup-mapping` 映射到 TC 集群名，`registry.type: nacos` 从 Nacos 发现 seata-server
 - XID 透传：OpenFeign 等常用客户端由 starter 自动处理；自定义客户端要把 `RootContext.getXID()` 放进请求头 `TX_XID`，下游再绑定
 - seata-server 生产用 db 或 raft 存储，多节点部署
-- AT 原理、读写隔离和四种模式怎么选见 [分布式基础面试题解答 Q22](/interview/16_distributed#q22-seata-at-的原理是什么-全局锁和读隔离是怎样的-回滚什么时候会失败)、[Q23](/interview/16_distributed#q23-seata-的-at、tcc、saga、xa-怎么选)
+- AT 原理、读写隔离和四种模式怎么选见 [分布式基础面试题解答 Q23](/interview/16_distributed#q23-seata-at-的原理是什么-全局锁和读隔离是怎样的-回滚什么时候会失败)、[Q23](/interview/16_distributed#q24-seata-的-at、tcc、saga、xa-怎么选)
 
 **常见坑**：下游返回错误码而不抛异常时，发起方要自己判断并抛异常，否则全局事务会被提交。
 
