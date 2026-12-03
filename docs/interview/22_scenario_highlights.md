@@ -264,7 +264,7 @@ description: 把站内技术方案与项目演进各阶段讲成难点与亮点�
 - 榜单数据丢了怎么办？（从积分流水重建）
 - 千万级成员的大榜单怎么办？（分片后合并 Top N）
 
-→ 详见 [排行榜和积分](/scenario/14_rank_system#五、同分时先到先得)、[Redis 典型应用场景](/cache/4_redis_scenario#一、排行榜-zset)
+→ 详见 [排行榜](/scenario/14_rank_system#五、同分时先到先得)、[Redis 典型应用场景](/cache/4_redis_scenario#一、排行榜-zset)
 
 ### Q13：怎么讲「XXL-JOB 分片广播扫描分表」这个亮点？
 
@@ -416,7 +416,7 @@ description: 把站内技术方案与项目演进各阶段讲成难点与亮点�
 - 分桶后怎么对账？（对分桶 SKU 逐桶核对预占与库存）
 - 释放和迟到的预占并发会怎样？（释放时按订单号 + SKU 加锁重读预占记录，回到记录里的桶；合并分桶先锁住各桶行再读余量）
 
-→ 详见 [稳定性 · 热点库存分桶](/project/8_stability#七、热点库存分桶)、[库存与票务](/scenario/6_inventory)
+→ 详见 [稳定性 · 热点库存分桶](/project/8_stability#七、热点库存分桶)、[库存扣减与防超卖](/scenario/6_inventory)
 
 ### Q20：怎么讲「库存预占 + 本地消息表做跨服务一致性，不用 Seata」这个亮点？
 

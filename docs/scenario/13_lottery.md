@@ -268,7 +268,7 @@ CREATE TABLE lottery_record (
 | 奖品 | 怎么发 | 幂等 |
 |------|------|------|
 | 优惠券 | 调券服务的活动发放接口 | 发放键 `E:{券模板}:{抽奖流水号}`，见 [优惠券和营销](./5_coupon) |
-| 积分 | 调积分服务加分 | 流水上「类型 + 抽奖流水号」唯一，见 [排行榜和积分](./14_rank_system) |
+| 积分 | 调积分服务加分 | 流水上「类型 + 抽奖流水号」唯一，见 [积分系统](./14_points) |
 | 余额、红包 | 调账户服务记一张凭证 | 凭证号由抽奖流水号派生，见 [账户与记账](./10_account_ledger) |
 | 实物 | 让用户填收货地址，生成一张 0 元订单 | 订单的业务幂等号用抽奖流水号 |
 
@@ -356,4 +356,4 @@ CREATE TABLE lottery_record (
 - Keith Schwarz, Darts, Dice, and Coins（别名法的推导）：[https://www.keithschwarz.com/darts-dice-coins/](https://www.keithschwarz.com/darts-dice-coins/)
 - JDK 21 `SecureRandom`：[https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/security/SecureRandom.html](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/security/SecureRandom.html)
 
-> 下一篇：[排行榜和积分](./14_rank_system) —— 基于 Redis ZSet 的实时榜、分时段榜与大规模排行优化。
+> 下一篇：[排行榜](./14_rank_system) —— ZSet 实时榜、日周月榜、同分先到先得、历史归档、分片合并与头部榜、容量估算

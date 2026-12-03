@@ -318,7 +318,7 @@ WHERE sku_id = ? AND bucket_no = ? AND stock >= ?;
 `ch08-stability` 标签上的 `release` 与 `merge` 各有一个并发窗口（库存被还到主行、合并时多并回一件），`main` 已修复，见 [后来的修复 · 分桶库存的两个并发窗口](#_1、分桶库存的两个并发窗口)。
 :::
 
-分桶后商品页展示的库存是各桶 `stock` 之和，仍经 10 秒 TTL 的缓存；[跨服务一致性](./7_consistency) 的每日对账中「预占 vs 库存」一项，对分桶 SKU 改为按桶汇总比对。通用做法见 [库存与票务 · 热点 SKU：拆分库存](/scenario/6_inventory#七、热点-sku-拆分库存) 与 [热点问题 · 分桶库存](/high-con/6_hotspot#_3、分桶库存)。
+分桶后商品页展示的库存是各桶 `stock` 之和，仍经 10 秒 TTL 的缓存；[跨服务一致性](./7_consistency) 的每日对账中「预占 vs 库存」一项，对分桶 SKU 改为按桶汇总比对。通用做法见 [库存扣减与防超卖 · 热点 SKU：拆分库存](/scenario/6_inventory#七、热点-sku-拆分库存) 与 [热点问题 · 分桶库存](/high-con/6_hotspot#_3、分桶库存)。
 
 ---
 

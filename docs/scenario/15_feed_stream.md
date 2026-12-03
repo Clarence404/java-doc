@@ -2,7 +2,7 @@
 description: 推模式、拉模式、推拉结合、收件箱游标分页、可靠扇出、在线推送、容量估算
 ---
 
-# Feed 流和消息推送
+# Feed 流
 
 > 前置阅读：[Redis 基础](/cache/1_redis_base)、[消息队列基础](/messaging/1_basics)
 
@@ -205,6 +205,8 @@ CREATE TABLE content (
 - **不要按节点建 MQ Topic**：节点扩缩容时 Topic 要跟着增减，而且 Kafka Topic 名只允许字母、数字、`.`、`_`、`-`；跨节点转发用节点专属的 Redis Pub/Sub 频道，或一个 Topic 广播消费、各节点只处理本机连接
 - **与扇出解耦**：在线推送和写收件箱是两条路径，推送失败不影响收件箱，用户刷新时仍能从收件箱拉到
 
+本节只讲 Feed 的新内容怎么实时提醒在线用户；站内信、App 推送、短信等多渠道通知见 [消息通知中心](./19_notification)，一对一和群聊的长连接与消息时序见 [即时通讯](./18_im)。
+
 ---
 
 ## 八、容量估算
@@ -237,4 +239,4 @@ CREATE TABLE content (
 - Redis Pub/Sub：[https://redis.io/docs/latest/develop/interact/pubsub/](https://redis.io/docs/latest/develop/interact/pubsub/)
 - Kafka Topic 命名规则（`kafka-topics.sh` 与 Topic 配置）：[https://kafka.apache.org/documentation/#basic_ops_add_topic](https://kafka.apache.org/documentation/#basic_ops_add_topic)
 
-> 下一篇：[评论系统](./16_comment) —— 楼中楼、热评排序、审核与计数。
+> 下一篇：[评论系统](./16_comment) —— 楼中楼数据模型、先审后发与先发后审、游标分页、热评排序、首屏缓存、软删除与折叠、防刷、回复通知、容量估算

@@ -446,4 +446,4 @@ WHERE id IN (...) AND status = 'UNUSED';          -- 带上原状态：期间被
 - RocketMQ 事务消息：[https://rocketmq.apache.org/docs/featureBehavior/04transactionmessage](https://rocketmq.apache.org/docs/featureBehavior/04transactionmessage)
 - Transactional Outbox 模式：[https://microservices.io/patterns/data/transactional-outbox.html](https://microservices.io/patterns/data/transactional-outbox.html)
 
-> 下一篇：[库存与票务](./6_inventory) —— 库存预占与释放、座位锁定、防超卖。
+> 下一篇：[库存扣减与防超卖](./6_inventory) —— 库存预占与释放、座位锁定、防超卖。
