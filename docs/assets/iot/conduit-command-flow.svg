@@ -1,0 +1,79 @@
+<svg viewBox="0 0 860 350" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif" font-size="12">
+  <style>
+    :root {
+      --fg:#1a1a2e; --muted:#6b7280; --bg:#f8f9fc; --card:#ffffff; --border:#e2e8f0;
+      --p:#6366f1; --b:#0284c7; --g:#059669; --y:#d97706; --r:#dc2626;
+    }
+    :root[data-theme="dark"] {
+      --fg:#e5e7eb; --muted:#9ca3af; --bg:#1a1a2e; --card:#252540; --border:#3a3a5c;
+      --p:#818cf8; --b:#38bdf8; --g:#34d399; --y:#fbbf24; --r:#f87171;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --fg:#e5e7eb; --muted:#9ca3af; --bg:#1a1a2e; --card:#252540; --border:#3a3a5c;
+              --p:#818cf8; --b:#38bdf8; --g:#34d399; --y:#fbbf24; --r:#f87171; }
+    }
+    .box { rx:8; ry:8; fill:var(--card); stroke-width:1.5; }
+    .lbl { font-weight:600; font-size:12px; fill:var(--fg); }
+    .sub { font-size:10px; fill:var(--muted); }
+    .arr { stroke:var(--muted); stroke-width:1.6; fill:none; marker-end:url(#a); }
+    .back { stroke:var(--muted); stroke-width:1.6; fill:none; stroke-dasharray:5 4; marker-end:url(#a); }
+  </style>
+  <defs>
+    <marker id="a" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <polygon points="0 0,7 3.5,0 7" fill="var(--muted)"/>
+    </marker>
+  </defs>
+  <text x="430" y="24" text-anchor="middle" font-weight="700" font-size="14" fill="var(--fg)">单设备指令：下行流经 transport，发送报告与回执沿上行流回到流水线</text>
+
+  <rect class="box" x="20" y="50" width="220" height="60" stroke="var(--p)"/>
+  <text class="lbl" x="130" y="76" text-anchor="middle" fill="var(--p)">设备详情「控制」标签</text>
+  <text class="sub" x="130" y="94" text-anchor="middle">POST /devices/{deviceKey}/commands</text>
+  <rect class="box" x="320" y="50" width="220" height="60" stroke="var(--g)"/>
+  <text class="lbl" x="430" y="76" text-anchor="middle" fill="var(--g)">server CommandService</text>
+  <text class="sub" x="430" y="94" text-anchor="middle">在线检查、参数校验、事务内建 PENDING</text>
+  <rect class="box" x="620" y="50" width="220" height="60" stroke="var(--b)"/>
+  <text class="lbl" x="730" y="76" text-anchor="middle" fill="var(--b)">下行流 conduit:stream:down</text>
+  <text class="sub" x="730" y="94" text-anchor="middle">MAXLEN ~ 100000</text>
+  <line class="arr" x1="240" y1="80" x2="318" y2="80"/>
+  <text class="sub" x="280" y="72" text-anchor="middle">下发</text>
+  <line class="arr" x1="540" y1="80" x2="618" y2="80"/>
+  <text class="sub" x="580" y="72" text-anchor="middle">提交后 XADD</text>
+
+  <line class="arr" x1="730" y1="110" x2="730" y2="158"/>
+  <text class="sub" x="740" y="138">读取 / 认领</text>
+
+  <rect class="box" x="20" y="160" width="220" height="60" stroke="var(--y)"/>
+  <text class="lbl" x="130" y="186" text-anchor="middle" fill="var(--y)">设备</text>
+  <text class="sub" x="130" y="204" text-anchor="middle">订阅 down/service，按 id 去重</text>
+  <rect class="box" x="320" y="160" width="220" height="60" stroke="var(--y)"/>
+  <text class="lbl" x="430" y="186" text-anchor="middle" fill="var(--y)">EMQX</text>
+  <text class="sub" x="430" y="204" text-anchor="middle">QoS 1，带消息过期间隔</text>
+  <rect class="box" x="620" y="160" width="220" height="60" stroke="var(--p)"/>
+  <text class="lbl" x="730" y="186" text-anchor="middle" fill="var(--p)">transport DownlinkDispatcher</text>
+  <text class="sub" x="730" y="204" text-anchor="middle">消费组 conduit-transport-down</text>
+  <line class="arr" x1="620" y1="190" x2="542" y2="190"/>
+  <text class="sub" x="580" y="184" text-anchor="middle">QoS 1 发布</text>
+  <line class="arr" x1="320" y1="190" x2="242" y2="190"/>
+  <text class="sub" x="280" y="184" text-anchor="middle">down/service</text>
+  <line class="back" x1="240" y1="208" x2="318" y2="208"/>
+  <text class="sub" x="280" y="221" text-anchor="middle">up/reply</text>
+  <line class="back" x1="540" y1="208" x2="618" y2="208"/>
+  <text class="sub" x="580" y="221" text-anchor="middle">转交回执</text>
+
+  <line class="arr" x1="730" y1="220" x2="730" y2="268"/>
+  <text class="sub" x="740" y="248">发送报告与回执</text>
+
+  <rect class="box" x="20" y="270" width="220" height="60" stroke="var(--b)"/>
+  <text class="lbl" x="130" y="296" text-anchor="middle" fill="var(--b)">PostgreSQL device_command</text>
+  <text class="sub" x="130" y="314" text-anchor="middle">清扫每 2 秒：到期记 TIMED_OUT</text>
+  <rect class="box" x="320" y="270" width="220" height="60" stroke="var(--g)"/>
+  <text class="lbl" x="430" y="296" text-anchor="middle" fill="var(--g)">server 流水线</text>
+  <text class="sub" x="430" y="314" text-anchor="middle">属性写库并 ACK 之后改写指令状态</text>
+  <rect class="box" x="620" y="270" width="220" height="60" stroke="var(--b)"/>
+  <text class="lbl" x="730" y="296" text-anchor="middle" fill="var(--b)">上行流 conduit:stream:up</text>
+  <text class="sub" x="730" y="314" text-anchor="middle">COMMAND_DISPATCH / COMMAND_REPLY</text>
+  <line class="arr" x1="620" y1="300" x2="542" y2="300"/>
+  <text class="sub" x="580" y="292" text-anchor="middle">消费组</text>
+  <line class="arr" x1="320" y1="300" x2="242" y2="300"/>
+  <text class="sub" x="280" y="292" text-anchor="middle">条件 UPDATE</text>
+</svg>

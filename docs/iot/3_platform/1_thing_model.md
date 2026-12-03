@@ -319,7 +319,7 @@ public class ThingModelCache {
 - 只读测点走遥测，读写属性走设备影子，事件走 `devices/{deviceId}/event`，服务走 `devices/{deviceId}/cmd` 与 `devices/{deviceId}/response`
 - 已发布的模型只增不改：标识、类型、单位不动，不兼容的改动新建产品；分组和标签解决「选哪一批设备」
 - 上报按测点校验，个别不合格不拒收整条，被剔除的测点留痕且不用 0 顶替；模型按产品缓存，发布后主动失效
-- 本篇讲的是通用设计；配套仓库 Conduit IoT 目前只实现了属性，它的解码器、死信留痕与缺测约定见 [物模型与解码](../4_practice/2_thing_model)
+- 本篇讲的是通用设计；配套仓库 Conduit IoT 目前实现了属性与服务（服务供指令下发调用），还没有事件，它的解码器、死信留痕与缺测约定见 [物模型与解码](../4_practice/2_thing_model)
 
 ## 参考资料
 

@@ -6,7 +6,7 @@ description: 物模型属性与五种类型、可插拔解码器、逐测点校�
 
 > 前置阅读：[物模型](../3_platform/1_thing_model)、[设备接入与鉴权](./1_access)
 
-物模型是平台对「这类设备会报哪些测点、各是什么类型」的定义，Conduit 目前只实现了其中的属性，相当于通用篇 [物模型](../3_platform/1_thing_model) 里 TSL 属性、事件、服务三要素的属性子集。本篇讲 Conduit 的物模型结构、解码器、逐测点校验、缓存、导入导出和缺测与零值的约定，基线为 JDK 21、Spring Boot 3.5。
+物模型是平台对「这类设备会报哪些测点、各是什么类型」的定义，Conduit 实现了通用篇 [物模型](../3_platform/1_thing_model) 里 TSL 三要素中的属性，V0.4-A1 又加了服务，事件还没有。本篇讲 Conduit 的物模型结构、解码器、逐测点校验、缓存、导入导出和缺测与零值的约定，基线为 JDK 21、Spring Boot 3.5。
 
 ---
 
@@ -21,7 +21,7 @@ V0.1 的流水线对上报内容几乎不设防：`params` 里有什么就存什
 | 类型只有一种 | 开关状态、运行模式这类整数和枚举，被存成 `1.0`、`2.0` |
 | 格式只有一种 | 设备固件已经定型，报的是 `{"ts":…,"Ua":220.1}`，为了接入要改固件 |
 
-V0.2-A 用两样东西回答：**物模型**管「值对不对」，**解码器**管「格式怎么读」。[设计文档](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/superpowers/specs/2026-10-15-conduit-v0.2a-thing-model-design.md) 开头划的范围很克制：只做属性，事件留给告警那一版，服务留给下行命令那一版；不做属性读写权限、结构体与数组、测点分组、物模型版本与发布流程、脚本解码器。
+V0.2-A 用两样东西回答：**物模型**管「值对不对」，**解码器**管「格式怎么读」。[设计文档](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/superpowers/specs/2026-10-15-conduit-v0.2a-thing-model-design.md) 开头划的范围很克制：只做属性，事件留给告警那一版，服务留给下行命令那一版（V0.4-A1 已加上，见 [设备指令下发](./7_command)）；不做属性读写权限、结构体与数组、测点分组、物模型版本与发布流程、脚本解码器。
 
 ![一条属性上报的解码与逐测点校验：按产品取解码器与属性定义，合格测点入库，被剔除测点写死信记录](../../assets/iot/conduit-field-validation.svg)
 
@@ -31,7 +31,7 @@ V0.2-A 用两样东西回答：**物模型**管「值对不对」，**解码器*
 
 ### 1、一个属性九个字段
 
-物模型挂在产品上，一个产品一组属性，存在表 `product_property` 里（[`V2__thing_model.sql`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/resources/db/migration/V2__thing_model.sql)）。导出成 JSON 是这个样子：
+物模型挂在产品上，一个产品一组属性，存在表 `product_property` 里（[`V2__thing_model.sql`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/resources/db/migration/V2__thing_model.sql)）。导出成 JSON 是这个样子：
 
 ```json
 {
@@ -46,7 +46,7 @@ V0.2-A 用两样东西回答：**物模型**管「值对不对」，**解码器*
 }
 ```
 
-完整示例见 [`demo-meter.thing-model.json`](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/examples/demo-meter.thing-model.json)。
+完整示例见 [`demo-meter.thing-model.json`](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/examples/demo-meter.thing-model.json)。
 
 | 字段 | 规则 | 用在哪 |
 |------|------|-------|
@@ -90,10 +90,14 @@ V0.2-A 用两样东西回答：**物模型**管「值对不对」，**解码器*
 
 | 层 | 在哪 | 查什么 |
 |----|------|-------|
-| 应用 | [`PropertyRules#check`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/thingmodel/PropertyRules.java) | 全部规则，一次返回所有错误，错误信息是中文，直接给界面用 |
+| 应用 | [`PropertyRules#check`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/thingmodel/PropertyRules.java) | 全部规则，一次返回所有错误，错误信息是中文，直接给界面用 |
 | 数据库 | `product_property` 上的 CHECK 约束 | 标识正则、类型取值、小数位 0～6、`min ≤ max`、只有数值类型能有范围、只有枚举有枚举项 |
 
 应用层负责给人看得懂的提示，数据库约束负责兜底：将来多出一条不经过 `PropertyRules` 的写入路径时，坏数据也进不了表。新增、修改、导入三个入口共用同一个 `check`，规则只写一处。
+
+### 5、服务：给指令下发用
+
+V0.4-A1 在物模型里加了「服务」，即平台可以对设备调用的命令，存在表 `product_service` 里（[`V11__device_commands.sql`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/resources/db/migration/V11__device_commands.sql)）。一个服务有标识、名称、说明、输入参数和超时：输入参数最多 16 个，以 jsonb 数组保存，类型、范围、小数位与枚举项的检查复用属性的同一套规则（`PropertyRules#checkConstraints`）；超时 5～60 秒，缺省 10 秒。接口是 `/api/v1/products/{productKey}/services` 下的增删改查，物模型的导入导出仍只含属性。下发、回执与指令状态见 [设备指令下发](./7_command)。
 
 ---
 
@@ -115,7 +119,7 @@ public record DecodeContext(String productKey, String deviceKey, long receivedAt
 public record DecodedPayload(long ts, Map<String, Object> values) {}
 ```
 
-接口见 [`PayloadDecoder`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/pipeline/codec/PayloadDecoder.java)。解码器的职责被压得很窄：**只做格式翻译，不按物模型转换类型**。它返回报文里的原始类型——整数是 `Long`（超出 long 范围是 `BigInteger`）、小数是 `Double`、文本是 `String`、布尔是 `Boolean`——值合不合法、该转成什么类型，留给下一步的校验。
+接口见 [`PayloadDecoder`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/pipeline/codec/PayloadDecoder.java)。解码器的职责被压得很窄：**只做格式翻译，不按物模型转换类型**。它返回报文里的原始类型——整数是 `Long`（超出 long 范围是 `BigInteger`）、小数是 `Double`、文本是 `String`、布尔是 `Boolean`——值合不合法、该转成什么类型，留给下一步的校验。
 
 这样分工的好处是解码器不需要知道物模型，写一个新解码器只要会读那种格式；校验规则也只有一份，不会出现「标准 JSON 的 INT 接受 `220.0`，扁平 JSON 的不接受」这种分叉。
 
@@ -148,11 +152,11 @@ public DecodedPayload decode(DecodeContext ctx, byte[] payload) {
 }
 ```
 
-代码见 [`FlatJsonDecoder`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/pipeline/codec/FlatJsonDecoder.java)、[`StandardJsonDecoder`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/pipeline/codec/StandardJsonDecoder.java)。解码器不读 `id`：可靠上报的回执在 transport 那一跳就发了，见 [可靠上报与接入层主备](./3_reliable_uplink)。
+代码见 [`FlatJsonDecoder`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/pipeline/codec/FlatJsonDecoder.java)、[`StandardJsonDecoder`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/pipeline/codec/StandardJsonDecoder.java)。解码器不读 `id`：可靠上报的回执在 transport 那一跳就发了，见 [可靠上报与接入层主备](./3_reliable_uplink)。
 
 ### 3、两个解码器共用的规则
 
-JSON 解析和时间戳是所有 JSON 类解码器都要做的事，抽在 [`JsonPayloads`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/pipeline/codec/JsonPayloads.java) 与 [`TimestampPolicy`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/pipeline/codec/TimestampPolicy.java) 里：
+JSON 解析和时间戳是所有 JSON 类解码器都要做的事，抽在 [`JsonPayloads`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/pipeline/codec/JsonPayloads.java) 与 [`TimestampPolicy`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/pipeline/codec/TimestampPolicy.java) 里：
 
 | 规则 | 不满足时 |
 |------|---------|
@@ -185,7 +189,7 @@ JSON 解析和时间戳是所有 JSON 类解码器都要做的事，抽在 [`Jso
 
 | 环节 | 做了什么 |
 |------|---------|
-| 注册 | [`DecoderRegistry`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/pipeline/codec/DecoderRegistry.java) 在构造器里收集全部 `PayloadDecoder` Bean，按 `name` 索引；**两个解码器重名时直接抛异常，应用起不来** |
+| 注册 | [`DecoderRegistry`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/pipeline/codec/DecoderRegistry.java) 在构造器里收集全部 `PayloadDecoder` Bean，按 `name` 索引；**两个解码器重名时直接抛异常，应用起不来** |
 | 界面 | `GET /api/v1/codecs` 列出注册表里的全部解码器，产品页的下拉框从这里取 |
 | 保存 | 新建或修改产品时校验 `codec` 已注册，不存在返回 400 |
 
@@ -201,7 +205,7 @@ JSON 解析和时间戳是所有 JSON 类解码器都要做的事，抽在 [`Jso
 
 ### 1、处理顺序
 
-一条属性消息在 [`TelemetryIngestor#prepare`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/pipeline/TelemetryIngestor.java) 里依次经过：
+一条属性消息在 [`TelemetryIngestor#prepare`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/pipeline/TelemetryIngestor.java) 里依次经过：
 
 | 步 | 检查 | 不通过 |
 |----|------|-------|
@@ -252,7 +256,7 @@ static Long integer(Object value) {
 }
 ```
 
-代码见 [`FieldValidator`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/pipeline/FieldValidator.java)，一个没有依赖的纯函数。`INT` 接受 `220.0` 是向设备的现实妥协：很多固件的 JSON 库把所有数字都按浮点输出，整数值会带上 `.0`。只要数学上是整数就收，`220.5` 才算类型不符。
+代码见 [`FieldValidator`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/pipeline/FieldValidator.java)，一个没有依赖的纯函数。`INT` 接受 `220.0` 是向设备的现实妥协：很多固件的 JSON 库把所有数字都按浮点输出，整数值会带上 `.0`。只要数学上是整数就收，`220.5` 才算类型不符。
 
 类型判断是严格的，不做隐式转换：字符串 `"220"` 报给 `DOUBLE` 测点是 `TYPE_MISMATCH`，数字 `1` 报给 `BOOL` 测点也是。平台不替设备猜它的意思。
 
@@ -303,7 +307,7 @@ if (!item.prepared().rejected().isEmpty()) {
 acks.add(item.delivery().id());
 ```
 
-代码见 [`PipelineProcessor#writeProperties`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/pipeline/PipelineProcessor.java)。两步不是原子的，中间崩溃的话消息会被重新投递、再处理一遍：数据重复写入由时序库的覆盖语义吸收，死信记录会多一条。反过来的顺序（先确认再留痕）崩溃时会丢掉这条记录，所以选了「可能重复、不会丢」的那一边。
+代码见 [`PipelineProcessor#writeProperties`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/pipeline/PipelineProcessor.java)。两步不是原子的，中间崩溃的话消息会被重新投递、再处理一遍：数据重复写入由时序库的覆盖语义吸收，死信记录会多一条。反过来的顺序（先确认再留痕）崩溃时会丢掉这条记录，所以选了「可能重复、不会丢」的那一边。
 
 ### 3、指标
 
@@ -313,7 +317,7 @@ acks.add(item.delivery().id());
 
 ## 七、按产品缓存与失效
 
-流水线每处理一条消息都要用到产品的解码器名和属性定义，每次查 PostgreSQL 不现实。[`ThingModelCache`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/thingmodel/ThingModelCache.java) 用 Caffeine 在进程内缓存：
+流水线每处理一条消息都要用到产品的解码器名和属性定义，每次查 PostgreSQL 不现实。[`ThingModelCache`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/thingmodel/ThingModelCache.java) 用 Caffeine 在进程内缓存：
 
 | 项 | 取值 |
 |----|------|
@@ -339,7 +343,7 @@ public void evict(String productKey) {
 
 - **缓存的是整个产品，不是单个属性**。一个产品最多 200 个属性，一次读出来按标识建好索引，校验时每个测点一次 Map 查找
 - **解码器名和属性放在一起**。它们总是一起用，一起失效；改产品的 `codec` 也要清这份缓存
-- **清除在事务提交之后**。[`ThingModelService`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/thingmodel/ThingModelService.java) 的写操作都是先让事务提交，再调 `evict`。顺序反了的话，清完缓存、事务还没提交的那一瞬间，流水线读到旧数据又把它缓存 60 秒
+- **清除在事务提交之后**。[`ThingModelService`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/thingmodel/ThingModelService.java) 的写操作都是先让事务提交，再调 `evict`。顺序反了的话，清完缓存、事务还没提交的那一瞬间，流水线读到旧数据又把它缓存 60 秒
 - **加载是跨租户的**。流水线没有登录用户，没有租户上下文，所以先用受控的系统通道按 `productKey` 找到产品，再切到产品所属的租户读属性。这条通道的约束见 [多租户与授权](./6_tenant)
 
 会触发清除的操作：新增、修改、删除属性，导入物模型，修改产品（含 `codec`），删除产品。
@@ -361,6 +365,7 @@ public void evict(String productKey) {
 | `DELETE /api/v1/products/{productKey}/properties/{identifier}` | 删除 |
 | `GET /api/v1/products/{productKey}/thing-model` | 导出 |
 | `PUT /api/v1/products/{productKey}/thing-model?mode=merge\|replace` | 导入 |
+| `GET/POST/PUT/DELETE /api/v1/products/{productKey}/services` | 服务定义（V0.4-A1），见 [设备指令下发](./7_command) |
 
 删除属性不删历史数据，之后设备再报这个测点会按 `UNDEFINED` 剔除。物模型没有版本管理，改了立即生效。
 
@@ -391,7 +396,7 @@ cache.evict(productKey);
 | `merge` | 新增或更新 | 保留 |
 | `replace` | 新增或更新 | 删除 |
 
-导入先校验整个文件，再动数据（[`ThingModelImport#validate`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/thingmodel/ThingModelImport.java)）：
+导入先校验整个文件，再动数据（[`ThingModelImport#validate`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/thingmodel/ThingModelImport.java)）：
 
 - 每个属性过一遍 `PropertyRules.check`
 - 文件内标识不能重复
@@ -410,7 +415,7 @@ cache.evict(productKey);
 
 设备没报某个测点，和设备报了 0，是两件不同的事。夜里光伏逆变器的功率是 0，这是真实数据；通信中断那一小时没有功率值，这是不知道。把后者画成 0，运维会以为逆变器停机了；把前者当成没数据，日发电量的平均值就算错了。
 
-Conduit 把它写成了一份全链路的 [约定](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/telemetry-value-semantics.md)：
+Conduit 把它写成了一份全链路的 [约定](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/telemetry-value-semantics.md)：
 
 | 情况 | 语义 | 展示 |
 |------|------|------|
@@ -453,25 +458,25 @@ Conduit 把它写成了一份全链路的 [约定](https://github.com/Clarence40
 
 | 结论 | 测试 / 报告 | 类型 |
 |------|------------|------|
-| 两个解码器保留原始类型，不做类型转换 | [`StandardJsonDecoderTest#keepsRawValueTypes`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/pipeline/codec/StandardJsonDecoderTest.java)、[`FlatJsonDecoderTest#topLevelKeysExceptTsAndIdArePoints`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/pipeline/codec/FlatJsonDecoderTest.java) | 单元 |
-| 拒绝重复键与尾随字符；错误信息不回显报文 | [`StandardJsonDecoderTest#rejectsDuplicateKeysAndTrailingTokens`、`#malformedJsonErrorDoesNotEchoPayload`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/pipeline/codec/StandardJsonDecoderTest.java) | 单元 |
-| 时间戳缺省取接收时间，超出窗口拒绝 | [`TimestampPolicyTest`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/pipeline/codec/TimestampPolicyTest.java) | 单元 |
-| 解码器重名时启动失败 | [`DecoderRegistryTest#duplicateNamesFailStartup`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/pipeline/codec/DecoderRegistryTest.java) | 单元 |
-| 五种类型的接受与各剔除原因，范围含边界，结果保持原顺序 | [`FieldValidatorTest`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/pipeline/FieldValidatorTest.java) | 单元 |
-| 没有物模型时与 V0.1 行为一致 | [`FieldValidatorTest#withoutModelBehavesLikeV01`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/pipeline/FieldValidatorTest.java) | 单元 |
-| 被剔除的原值按码点截断到 64 个字符 | [`RejectedFieldsTest`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/pipeline/RejectedFieldsTest.java) | 单元 |
-| 扁平 JSON 产品按自己的解码器入库 | [`PipelineIT#flatJsonProductIsDecodedWithItsCodec`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/pipeline/PipelineIT.java) | 集成（真实 Redis、PostgreSQL、InfluxDB） |
-| 部分剔除：合格测点入库，另有一条带 `rejected` 的记录 | [`PipelineIT#partiallyRejectedMessageStoresValidFieldsAndRecordsTheRest`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/pipeline/PipelineIT.java) | 集成 |
-| 全部剔除：整条进死信 | [`PipelineIT#fullyRejectedMessageIsDeadLettered`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/pipeline/PipelineIT.java) | 集成 |
-| `INT` 属性在 InfluxDB 里是 integer | [`PipelineIT#intPropertyIsStoredAsInfluxInteger`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/pipeline/PipelineIT.java) | 集成 |
-| 解码器不存在时整条进死信 | [`PipelineIT#unknownCodecDeadLettersWholeMessage`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/pipeline/PipelineIT.java) | 集成 |
-| 通过接口改物模型后，新规则立即生效 | [`PipelineIT#thingModelChangesThroughTheApiTakeEffectImmediately`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/pipeline/PipelineIT.java) | 集成 |
-| 缓存只加载一次、60 秒过期、清除后重新加载、不存在的产品不缓存、读库失败原样抛出 | [`ThingModelCacheTest`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/thingmodel/ThingModelCacheTest.java) | 单元（可控时钟） |
-| 没有租户上下文也能加载任意租户的产品 | [`ThingModelCacheIT#loadsAnyTenantsProductWithoutTenantContext`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/thingmodel/ThingModelCacheIT.java) | 集成 |
-| 导入一次收集全部错误；合并与替换各自的总数算法 | [`ThingModelImportTest`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/thingmodel/ThingModelImportTest.java) | 单元 |
-| 改类型 409、超过 200 个 409、别的租户的产品 404、导出再导入一致、导入失败不改任何数据 | [`ThingModelApiIT`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/thingmodel/ThingModelApiIT.java) | 集成（HTTP 接口） |
-| 聚合空桶返回 null，真实的 0、false、枚举 0 保留 | [历史曲线缺测与零值修复测试报告](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-26-history-null-zero.md) | 测试报告 |
-| 同一条曲线上正常值、缺测、真实零值三段可区分 | [缺测与零值对照演示验收](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-26-null-zero-demo.md) | 测试报告（演示数据） |
+| 两个解码器保留原始类型，不做类型转换 | [`StandardJsonDecoderTest#keepsRawValueTypes`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/pipeline/codec/StandardJsonDecoderTest.java)、[`FlatJsonDecoderTest#topLevelKeysExceptTsAndIdArePoints`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/pipeline/codec/FlatJsonDecoderTest.java) | 单元 |
+| 拒绝重复键与尾随字符；错误信息不回显报文 | [`StandardJsonDecoderTest#rejectsDuplicateKeysAndTrailingTokens`、`#malformedJsonErrorDoesNotEchoPayload`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/pipeline/codec/StandardJsonDecoderTest.java) | 单元 |
+| 时间戳缺省取接收时间，超出窗口拒绝 | [`TimestampPolicyTest`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/pipeline/codec/TimestampPolicyTest.java) | 单元 |
+| 解码器重名时启动失败 | [`DecoderRegistryTest#duplicateNamesFailStartup`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/pipeline/codec/DecoderRegistryTest.java) | 单元 |
+| 五种类型的接受与各剔除原因，范围含边界，结果保持原顺序 | [`FieldValidatorTest`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/pipeline/FieldValidatorTest.java) | 单元 |
+| 没有物模型时与 V0.1 行为一致 | [`FieldValidatorTest#withoutModelBehavesLikeV01`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/pipeline/FieldValidatorTest.java) | 单元 |
+| 被剔除的原值按码点截断到 64 个字符 | [`RejectedFieldsTest`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/pipeline/RejectedFieldsTest.java) | 单元 |
+| 扁平 JSON 产品按自己的解码器入库 | [`PipelineIT#flatJsonProductIsDecodedWithItsCodec`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/pipeline/PipelineIT.java) | 集成（真实 Redis、PostgreSQL、InfluxDB） |
+| 部分剔除：合格测点入库，另有一条带 `rejected` 的记录 | [`PipelineIT#partiallyRejectedMessageStoresValidFieldsAndRecordsTheRest`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/pipeline/PipelineIT.java) | 集成 |
+| 全部剔除：整条进死信 | [`PipelineIT#fullyRejectedMessageIsDeadLettered`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/pipeline/PipelineIT.java) | 集成 |
+| `INT` 属性在 InfluxDB 里是 integer | [`PipelineIT#intPropertyIsStoredAsInfluxInteger`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/pipeline/PipelineIT.java) | 集成 |
+| 解码器不存在时整条进死信 | [`PipelineIT#unknownCodecDeadLettersWholeMessage`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/pipeline/PipelineIT.java) | 集成 |
+| 通过接口改物模型后，新规则立即生效 | [`PipelineIT#thingModelChangesThroughTheApiTakeEffectImmediately`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/pipeline/PipelineIT.java) | 集成 |
+| 缓存只加载一次、60 秒过期、清除后重新加载、不存在的产品不缓存、读库失败原样抛出 | [`ThingModelCacheTest`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/thingmodel/ThingModelCacheTest.java) | 单元（可控时钟） |
+| 没有租户上下文也能加载任意租户的产品 | [`ThingModelCacheIT#loadsAnyTenantsProductWithoutTenantContext`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/thingmodel/ThingModelCacheIT.java) | 集成 |
+| 导入一次收集全部错误；合并与替换各自的总数算法 | [`ThingModelImportTest`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/thingmodel/ThingModelImportTest.java) | 单元 |
+| 改类型 409、超过 200 个 409、别的租户的产品 404、导出再导入一致、导入失败不改任何数据 | [`ThingModelApiIT`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/thingmodel/ThingModelApiIT.java) | 集成（HTTP 接口） |
+| 聚合空桶返回 null，真实的 0、false、枚举 0 保留 | [历史曲线缺测与零值修复测试报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-26-history-null-zero.md) | 测试报告 |
+| 同一条曲线上正常值、缺测、真实零值三段可区分 | [缺测与零值对照演示验收](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-26-null-zero-demo.md) | 测试报告（演示数据） |
 
 最后一份报告的做法可以借鉴：专门建一个演示设备，写入「20 分钟正常值、15 分钟不写、10 分钟写 0、15 分钟正常值」四段数据，页面上缺测那段曲线断开、零值那段贴着 0 刻度画。语义约定光靠文字说不清，一张对照图比十条规则好懂。
 
@@ -479,7 +484,7 @@ Conduit 把它写成了一份全链路的 [约定](https://github.com/Clarence40
 
 ## 十一、已知限制
 
-- **只有属性**。事件和服务（下行命令）没有物模型，`up/event` 的消息进死信 `UNSUPPORTED_TYPE`
+- **没有事件**。属性之外只有 V0.4-A1 加的服务，事件没有物模型，`up/event` 的消息进死信 `UNSUPPORTED_TYPE`
 - **没有结构体和数组**。值只能是标量，嵌套对象直接 `INVALID_PARAMS`；一台设备挂多路同类传感器只能把测点名摊平成 `temp1`、`temp2`
 - **没有版本管理**。物模型改了立即对新数据生效，没有草稿、发布和回滚；历史数据是按当时的规则校验的，最新值接口则按当前物模型附上名称、单位与枚举标签
 - **所有产品共用一张时序表**。同名测点跨产品必须同类型，否则后写入的一方进 `FIELD_TYPE_CONFLICT`；这个冲突在定义物模型时不检查，要到写入才暴露
@@ -500,14 +505,14 @@ Conduit 把它写成了一份全链路的 [约定](https://github.com/Clarence40
 - 产品配置用 Caffeine 按 `productKey` 缓存 60 秒，写操作在事务提交之后主动清除；多实例下其他实例最多延迟 60 秒
 - 导入分合并与替换，先校验整个文件、一次列出全部错误，任一错误整体不生效；200 个上限靠锁产品行守住
 - 缺测与零值全链路区分：设备省略测点表示没有值，显式 null 不接受，被剔除的测点不用 0 顶替，聚合空桶返回 null，曲线在缺测处断开
-- 当前只有属性、只有标量、没有版本管理，跨产品同名测点必须同类型
+- 当前有属性和服务、没有事件，只有标量、没有版本管理，跨产品同名测点必须同类型
 
 ## 参考资料
 
-- Conduit V0.2-A 设计：物模型与编解码：[https://github.com/Clarence404/conduit-iot/blob/811e441/docs/superpowers/specs/2026-10-15-conduit-v0.2a-thing-model-design.md](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/superpowers/specs/2026-10-15-conduit-v0.2a-thing-model-design.md)
-- Conduit 遥测值全局语义：缺测与零值：[https://github.com/Clarence404/conduit-iot/blob/811e441/docs/telemetry-value-semantics.md](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/telemetry-value-semantics.md)
-- Conduit 设备接入指南：[https://github.com/Clarence404/conduit-iot/blob/811e441/docs/device-integration.md](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/device-integration.md)
+- Conduit V0.2-A 设计：物模型与编解码：[https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/superpowers/specs/2026-10-15-conduit-v0.2a-thing-model-design.md](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/superpowers/specs/2026-10-15-conduit-v0.2a-thing-model-design.md)
+- Conduit 遥测值全局语义：缺测与零值：[https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/telemetry-value-semantics.md](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/telemetry-value-semantics.md)
+- Conduit 设备接入指南：[https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/device-integration.md](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/device-integration.md)
 - InfluxDB 3 Core 文档：[https://docs.influxdata.com/influxdb3/core/](https://docs.influxdata.com/influxdb3/core/)
 - Caffeine Wiki：[https://github.com/ben-manes/caffeine/wiki](https://github.com/ben-manes/caffeine/wiki)
 
-> 下一篇：[可靠上报与接入层主备](./3_reliable_uplink)
+> 下一篇：[可靠上报与接入层主备](./3_reliable_uplink) —— 不丢的两档定义、设备留副本等回执、写入总线后才确认、EMQX 内存持久会话、从单活选主到身份池多活

@@ -1,18 +1,18 @@
 ---
-description: 计数守恒判据与阶梯压测、流水线批处理、持久会话楔死、EMQX 单连接封顶、宿主机丢包排查、设备数阶梯与瓶颈迁移
+description: 计数守恒与阶梯压测、流水线批处理、会话楔死、单连接封顶、断网补传、G1 与 K 调优、JFR
 ---
 
 # 压测与瓶颈排查
 
 > 前置阅读：[可靠上报与接入层主备](./3_reliable_uplink)、[数据流水线](./4_pipeline)、[性能分析方法论](/high-perf/2_methodology)
 
-Conduit 的吞吐从约 100 条/秒走到单机可靠无损 11,500 条/秒，中间每修掉一处瓶颈，下一处才露出来，还有几次结论是被自己的后续实验推翻的。本篇讲压测方法与合格判据、按时间线的八次定位、瓶颈迁移总表和方法教训，基线为 JDK 21、Spring Boot 3.5。
+Conduit 的吞吐从约 100 条/秒修到单机可靠无损 11,500 条/秒，之后又经历断网补传、transport 多活与一轮 GC 和身份池调优，每修掉一处瓶颈下一处才露出来。本篇讲压测方法与判据、按时间线的定位过程、瓶颈迁移总表和方法教训，基线为 JDK 21、Spring Boot 3.5。
 
 ---
 
 ## 一、本篇做什么
 
-压测发生在 2026-10-27 到 11-01 的六天里，每一次都有测试报告留在仓库的 [`docs/test-reports/`](https://github.com/Clarence404/conduit-iot/tree/811e441/docs/test-reports)。先看全貌：
+压测分两段：2026-10-27 到 11-01 的六天里集中排查单机与拆分部署的瓶颈（第三至十二节），11-02 到 12-02 做复测、新测法、断网补传与调优（第十三至十五节）。每一次都有测试报告留在仓库的 [`docs/test-reports/`](https://github.com/Clarence404/conduit-iot/tree/83f63df/docs/test-reports)。先看第一段的全貌：
 
 ![瓶颈迁移：每修掉一处，下一处才露出来](../../assets/iot/conduit-bottleneck-timeline.svg)
 
@@ -27,6 +27,14 @@ Conduit 的吞吐从约 100 条/秒走到单机可靠无损 11,500 条/秒，中
 | 10-30 | 约 1,000 台设备时 EMQX 反复崩溃 | 文件描述符软限制 1024 | 九 |
 | 10-30 / 11-01 | 设备掉线、鉴权超时、p99 到秒级 | 宿主机 CPU 紧张导致虚拟网卡丢包；内核收包软中断 | 十、十一 |
 
+第二段：
+
+| 日期 | 现象 | 结论 | 本篇章节 |
+|------|------|------|---------|
+| 11-02 ～ 11-14 | 每秒 1 条 6,000 台的上限复测不出来 | 上限随运行环境波动；新增逐档提速、压到崩溃、真实画像三种测法 | 十三 |
+| 11-16 | 2.5 万台断网 5 分钟后补传，少了 25 万条 | 补传洪峰让 transport 订阅连接被 EMQX 按信箱强杀 | 十四 |
+| 12-02 | 每秒 1 条 8,000 台掉线、p99 到秒级 | Java 服务实际跑的是 SerialGC；身份池 K = 64 让 EMQX 调度器过载；InfluxDB 内存不够 | 十五 |
+
 每一节都按同一个顺序写：现象、怎么测、排除了哪些假设、结论与修复、修复后的数据。性能分析的通用套路（先定指标、再找瓶颈、一次只改一个变量）见 [性能分析方法论](/high-perf/2_methodology)，本篇只讲它在一个真实项目里走出来的样子。
 
 ---
@@ -38,12 +46,12 @@ Conduit 的吞吐从约 100 条/秒走到单机可靠无损 11,500 条/秒，中
 | 项 | 规格 |
 |----|------|
 | 被压机（单机部署） | VMware 虚拟机，8 vCPU / 7.6 GB 内存 / 16 GB 磁盘，Rocky Linux 10，独立部署包全部容器 |
-| 拆分部署 | 两台 8 vCPU 虚拟机：一台只跑 EMQX，一台跑其余服务 |
+| 拆分部署 | 两台 8 vCPU 虚拟机：一台只跑 EMQX，一台跑其余服务（应用主机内存 11-12 起提高到约 11 GB） |
 | 宿主机 / 发压机 | 20 核 28 线程、32 GB 内存的台式机，虚拟机与发压程序在同一台物理机上 |
 | 版本 | EMQX 5.10.5、InfluxDB 3 Core 3.12.0、Redis 7（`appendfsync always`）、PostgreSQL 16 |
 | 报文 | QoS 1，3 个测点，默认不带消息 `id`（只有逐跳 QoS 1 保证） |
 
-发压脚本在仓库 [`docs/script/loadtest/`](https://github.com/Clarence404/conduit-iot/tree/811e441/docs/script/loadtest)：
+发压脚本在仓库 [`docs/script/loadtest/`](https://github.com/Clarence404/conduit-iot/tree/83f63df/docs/script/loadtest)：
 
 | 脚本 | 作用 |
 |------|------|
@@ -51,6 +59,8 @@ Conduit 的吞吐从约 100 条/秒走到单机可靠无损 11,500 条/秒，中
 | `ladder.py` | 阶梯压测：逐档加设备数（或固定设备数逐档提速），每档稳态保持后按判据自动判定，首个不合格的档位即停；支持多台电脑分片发压 |
 | `capacity_test.py` | 逐级加压，找积压不增长的最大稳态速率 |
 | `remote.py` | 远程助手：查 Prometheus、数 InfluxDB 行数、数 EMQX 日志 |
+| `network_ab.py` | EMQX 桥接网络与宿主机网络的对照（11-02 新增，只用于实验环境） |
+| `tb_bench.py` | 用同一个发压器和同一套判据压 ThingsBoard（11-14 新增） |
 
 压测用一个专门的「压测产品」，设备由 `loadgen.py provision` 通过正式 API 创建，密钥存在本地不入库的 `devices.json` 里。演示模拟器默认排除这个产品（`SIM_EXCLUDE_PRODUCTS=压测产品`），原因见第七节。
 
@@ -60,6 +70,16 @@ python loadgen.py provision --devices 600     # 把压测设备补齐到 600 台
 python loadgen.py refresh                     # 每次压测前刷新密钥
 python loadgen.py run --devices 600 --rate 16.67 --seconds 120 --workers 16   # 600 × 16.67 ≈ 10,000 条/秒
 python ladder.py run --plan 2000,5000,8000 --rate 1 --hold 300               # 每台每秒 1 条，逐档加设备
+```
+
+11 月给 `ladder.py` 加了两类用法（参数说明见 [压测脚本说明](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/script/loadtest/README.md)）：
+
+- **真实设备画像**：`--mix 60:0.7,15:0.25,1:0.05` 按占比分配上报间隔（70% 每 60 秒、25% 每 15 秒、5% 每秒，平均每台 0.07833 条/秒），`--points 30` 每条 30 个测点，`--id-ratio 0.5` 一半设备带 `id` 并订阅业务回执。对外承诺的容量以这种测法为准
+- **集中上线与断网补传**：`--connect-rate` 控制每个发压进程每秒建连数（`0` 不限速）；`--outage 300:300:1.0` 表示稳态第 300 秒起全部设备断网 300 秒，期间照常生成报文存在本地，恢复后同时重连，按 `--replay-rate` 每台每秒补传。判据另加一条：断网设备全部连回、积压全部补完
+
+```bash
+python ladder.py run --plan 25000 --hold 1200 --mix 60:0.7,15:0.25,1:0.05 --points 30 --id-ratio 0.5 \
+  --per-process 2500 --connect-retries 4 --outage 300:300:1.0 --replay-rate 5   # 2.5 万台断网补传
 ```
 
 ### 2、三类测试
@@ -95,17 +115,17 @@ python ladder.py run --plan 2000,5000,8000 --rate 1 --hold 300               # �
 
 `ladder.py` 的阶梯压测在守恒之外再加稳定性判据，任一条不满足即不合格：
 
-1. 全部设备通过鉴权（首次被拒的设备像真实设备一样 2 秒后重连一次，仍被拒才算）
+1. 全部设备通过鉴权（首次被拒或超时的设备像真实设备一样按 2、4、8… 秒退避重连，轮数由 `--connect-retries` 指定、默认 1 轮，仍被拒才算）
 2. 守恒：客户端收到 PUBACK 的条数 = InfluxDB 中压测产品在本档时间窗的实际行数，丢弃与死信为 0
 3. 运行中没有设备掉线
 4. PUBACK 时延 p99 不超过 1 秒
 5. 稳态结束时总线积压与 transport 会话队列都不超过 5 秒的流量
 6. EMQX 日志里没有连接被强杀、队列满、`emfile`，也没有过载告警（如 `runq_overload`）
-7. 发压机 CPU 平均不超过 85%，超过则本档判为「结果不可信」
+7. 结果可信：最忙的发压进程不超过单核 85%，且宿主机整机 CPU 平均不超过 85%，任一条不满足则本档判为「结果不可信」
 
-第 7 条是给自己设的：发压程序和被测虚拟机在同一台物理机上，发压机一满，测到的就是物理机的上限。
+第 7 条是给自己设的：发压程序和被测虚拟机在同一台物理机上，物理机一满，测到的就是物理机的上限。它在 11-12 拆成了两项：整机 CPU 里含同机的 VMware 虚拟机，不等于发压程序自己的占用——实测 8,000 条/秒时 8 个发压进程合计约 2.2 个核（整机 8%），VMware 约 22%，整机约 45%。11-12 以前报告里「发压机 CPU」一列其实是整机 CPU。
 
-守恒判据本身也踩过坑，都记在 [VM 最大吞吐报告](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-29-vm-max-throughput.md) 里：
+守恒判据本身也踩过坑，都记在 [VM 最大吞吐报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-29-vm-max-throughput.md) 里：
 
 - 截取失效日志的时间锚点没带时区，Docker 按本地时间解释，多截了 8 小时，把 0 次数成 295 次
 - 固定等 120 秒排空，高档位积压可达百万条，把「没排完」判成了「丢了」；改为等入库计数停止增长
@@ -207,7 +227,7 @@ emqx_persistent_session_ds:replay_batch/4
 **修复**。关闭磁盘持久会话，改用内存持久会话：
 
 ```yaml
-# deploy/dev/docker-compose.yml（节选）
+# deploy/dev/docker-compose.yml（10-28 时的节选；队列默认值 11-13 起改为 50000，见第十三节）
 environment:
   EMQX_DURABLE_SESSIONS__ENABLE: "false"
   EMQX_MQTT__MAX_MQUEUE_LEN: ${EMQX_MAX_MQUEUE_LEN:-100000}
@@ -216,7 +236,7 @@ environment:
 
 代价是 EMQX 重启会丢掉还没投递的消息，这正是带 `id` 的设备侧重发要覆盖的场景。同时给 transport 加了会话监控：经 EMQX REST API 轮询自己的会话，「在途窗口占满且投递总数连续 6 次采样不变」就把健康检查置为 DOWN——这是唯一能发现楔死的信号，细节见 [部署与可观测](./11_deploy)。
 
-**修复后**（[修复验证报告](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-28-session-wedge-fix-verification.md)）。同样 3,000 条/秒 × 180 秒：投递 367,376 条、丢弃 0、队列峰值 128 条、停压后队列与在途都归零；e2e 五个故障场景全部通过，重启与强杀 EMQX 两个场景里设备侧各重发 20 条，说明不是碰巧没有在途消息。
+**修复后**（[修复验证报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-28-session-wedge-fix-verification.md)）。同样 3,000 条/秒 × 180 秒：投递 367,376 条、丢弃 0、队列峰值 128 条、停压后队列与在途都归零；e2e 五个故障场景全部通过，重启与强杀 EMQX 两个场景里设备侧各重发 20 条，说明不是碰巧没有在途消息。
 
 这次发现还推翻了前一天刚写下的一条决定（「不实施会话异常检测，因为原因不明、未复现」）：机制明确、压测可复现、只要入库慢于接入就会触发、而且零可观测。
 
@@ -228,7 +248,7 @@ environment:
 
 **第一步：微批**。把报文攒成一批再写总线，稳态投递速率到约 1,980 条/秒，刚好越过 3,000 条/秒负载下的积压临界点（上一节「修复后」的数据就是微批之后的）。
 
-**第二步：定量对照**。固定 6,000 条/秒过载、每组 90 秒，看 EMQX 向 transport 的投递速率（[对照报告](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-28-throughput-ab.md)）：
+**第二步：定量对照**。固定 6,000 条/秒过载、每组 90 秒，看 EMQX 向 transport 的投递速率（[对照报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-28-throughput-ab.md)）：
 
 | 组 | 在途窗口 `max_inflight` | 批大小 | Redis `appendfsync` | 稳态（条/秒） | 相对基线 |
 |----|------------------------|--------|---------------------|--------------|---------|
@@ -257,7 +277,7 @@ conduit:
       batch-delay: ${TRANSPORT_BUS_BATCH_DELAY:5ms} # PUBACK 的最坏额外延迟
 ```
 
-仓库默认 `max_inflight` 512、批 64、信箱 1000。
+当时仓库默认 `max_inflight` 512、批 64、信箱 1000。信箱默认值在 2026-11-13 改为 10000：独立部署按 1000 压测，每秒 8,000 条时 transport 订阅连接就被 `mailbox_overflow` 强杀（见第十三节）。
 
 **放弃的优化**。`appendfsync` 从 `always` 放宽到 `everysec` 有 +32%，但没有采用：transport 是写入 Redis 成功后才回 PUBACK 的，改成 `everysec` 意味着 Redis 崩溃时最多丢 1 秒已经向设备确认过的消息，这正是整个项目在消除的「已确认但没收下」。它只用来定位瓶颈，不作为调优建议。AOF 刷盘策略的取舍见 [Redis 核心原理](/cache/2_redis_core)。
 
@@ -269,7 +289,7 @@ conduit:
 
 **现象**。6,000 条/秒过载下的三段速率峰值：接入 8,881、投递到总线 5,110、**入库 2,943** 条/秒。入库成了最窄的一段，消费组积压 38 万条，待确认恰好是一个批大小，说明流水线在满负荷而不是空转。
 
-**排除的三个嫌疑**（[定位报告](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-28-pipeline-redis-roundtrips.md)）：
+**排除的三个嫌疑**（[定位报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-28-pipeline-redis-roundtrips.md)）：
 
 | 嫌疑 | 实测 | 结论 |
 |------|------|------|
@@ -287,7 +307,7 @@ conduit:
 
 ## 七、一份被作废的报告：发压器少喂了 1/6
 
-批量化之后做了一轮容量测试，得出「可持续 6,600 条/秒，入口天花板约 8,000 条/秒，由单连接架构决定」。这份报告当天就被作废，原文头部加了作废说明，[仍留在仓库里](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-29-capacity-after-batching.md)。两处测量缺陷：
+批量化之后做了一轮容量测试，得出「可持续 6,600 条/秒，入口天花板约 8,000 条/秒，由单连接架构决定」。这份报告当天就被作废，原文头部加了作废说明，[仍留在仓库里](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-29-capacity-after-batching.md)。两处测量缺陷：
 
 **一、实际供给比名义目标低 1/6**。压测产品带物模型，演示模拟器把它当成演示产品接管，给前 100 台设备重置了密钥，发压器手里那 100 台的密钥随即失效。而 paho 的 `connect()` 只发起 TCP，鉴权被拒不抛异常，脚本照样报「连接数 600、客户端错误 0」，那 100 台的消息一条也发不出去。名义 10,000 条/秒实际只喂进 8,333，EMQX 恰好收到 8,334——所谓的天花板就是供给本身。
 
@@ -348,6 +368,10 @@ conduit:
 
 EMQX 侧分发策略用 `hash_clientid`，同一设备固定走同一条连接，单设备保序。这个配置键在 `mqtt` 下，写成 `broker` 下会被静默忽略——又一次「命令成功但没生效」，以回读为准。多连接与主备切换怎么配合见 [可靠上报与接入层主备](./3_reliable_uplink)。
 
+::: info 后来的变化
+上面的配置是 10-29 的版本。11-16 transport 改连只供它使用的内部监听器；11-19 单活多备改为身份池多活，所有实例共享 K 个 MQTT 身份，`connections` 由 `TRANSPORT_POOL_SIZE` 取代，分发策略改为 `round_robin`；12-02 默认 K 由 64 改为 16（第十五节）。设计与验收见 [transport 多活与连接风暴](./3_transport_multi_active)。
+:::
+
 **共享订阅之后，下一处马上露出来**。10,000 条/秒时写最新值阶段 1,856 毫秒，占每批周期的 55%；Redis 在 12,000 条/秒时峰值 91%，其中 `evalsha` 占 58.9%。Redis 一满，transport 的 `XADD` 排队，回 PUBACK 变慢，EMQX 信箱又堆起来。修复是写最新值前先合并同一批里被后续消息完全覆盖的数据点（`LatestCoalescer`，提交 `141bdd6`）：10,000 档写最新值 1,856 → 98 毫秒，每批周期 3,367 → 942 毫秒。
 
 **修复后的容量阶梯**（守恒判据，600 条连接）：
@@ -364,7 +388,7 @@ EMQX 侧分发策略用 `hash_clientid`，同一设备固定走同一条连接�
 **负载下强杀主实例**。10,000 条/秒下第 40 秒 `docker kill` 主 transport，备实例约 25 秒后接管，InfluxDB 最终行数等于实发数，零丢失；各口径的计数与重复的来源见 [可靠上报与接入层主备](./3_reliable_uplink)。
 
 ::: warning 数字的适用范围
-这组数字测自压测机上的配置（信箱 10000、在途窗口 1024、transport 批 512），与仓库默认值（信箱 1000、窗口 512、批 64）不同，按仓库默认值部署复现不出来。另外「600 条连接打 11,500 条/秒」不等于「能接 11.5 万台每 10 秒一报的设备」，原因见下一节。
+这组数字测自压测机上的配置（信箱 10000、在途窗口 1024、transport 批 512），与当时的仓库默认值（信箱 1000、窗口 512、批 64）不同，按当时的默认值部署复现不出来；11-13 信箱默认改为 10000 之后独立部署按仓库默认值的结果见第十三节。另外「600 条连接打 11,500 条/秒」不等于「能接 11.5 万台每 10 秒一报的设备」，原因见下一节。
 :::
 
 ---
@@ -373,7 +397,7 @@ EMQX 侧分发策略用 `hash_clientid`，同一设备固定走同一条连接�
 
 容量到了硬件墙，要再提高就得先知道每条消息的 CPU 花在哪。
 
-**CPU 拆解**（[报告](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-30-cpu-breakdown-12k.md)）。压测机上没有 `pidstat` / `perf`，做法是在负载中段对 `/proc/stat`、`/proc/softirqs` 和全部进程的 `/proc/<pid>/stat` 各取一次快照求差。实际供给约 11,400 条/秒、61 秒窗口：
+**CPU 拆解**（[报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-30-cpu-breakdown-12k.md)）。压测机上没有 `pidstat` / `perf`，做法是在负载中段对 `/proc/stat`、`/proc/softirqs` 和全部进程的 `/proc/<pid>/stat` 各取一次快照求差。实际供给约 11,400 条/秒、61 秒窗口：
 
 | 进程 | 占用（核） | 约合每条消息 |
 |------|-----------|-------------|
@@ -388,7 +412,7 @@ EMQX 与内核网络合计约 5.3 核，占忙碌 CPU 的约 70%；平台自身�
 
 这一轮本身按守恒判据是失败的（昨天 13,000 三次过两次，今天 11,400 就失败），说明在墙附近单次结果波动很大，不能据单次下结论。还排除了一条误线索：`docker stats` 多次显示 EMQX 空闲时 CPU 55%～118%，而按线程采样 30 秒合计只有约 0.03 核——`docker stats` 的单次瞬时值是采样假象。
 
-**900 台持续压测**（[报告](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-30-soak-900-devices.md)）。把压测设备从 600 加到 900、目标 11,700 条/秒长时间跑，属于压力测试，不产生容量结论。两轮都在十分钟内人工停止，但各有一个发现：
+**900 台持续压测**（[报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-30-soak-900-devices.md)）。把压测设备从 600 加到 900、目标 11,700 条/秒长时间跑，属于压力测试，不产生容量结论。两轮都在十分钟内人工停止，但各有一个发现：
 
 - **第一轮：EMQX 反复崩溃**。开压约 3 分钟后 EMQX 进入崩溃循环，10 分钟内重启 5 次。日志是 `emfile`（打开文件数超限）：Docker 默认的文件描述符软限制是 1024，每条 MQTT 连接占一个，900 台压测设备 + 174 台模拟设备 + transport 的 4 条就超了。内置数据库打不开日志文件，整个节点崩溃，设备重连再次打满，形成循环。**这不只是压测问题：按原编排，单个 EMQX 接到约 1,000 台设备就会反复崩溃**。修复是给 emqx 服务加 `ulimits.nofile` 软硬均 1048576
 
@@ -402,7 +426,7 @@ EMQX 与内核网络合计约 5.3 核，占忙碌 CPU 的约 70%；平台自身�
 
 ### 1、每台每 10 秒一条
 
-每档全部设备建连后保持 300 秒（[报告](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-30-device-ladder-split.md)）：
+每档全部设备建连后保持 300 秒（[报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-30-device-ladder-split.md)）：
 
 | 设备数 | 消息速率 | 结果 | PUBACK = InfluxDB 行 | EMQX 主机 CPU（核） | EMQX 内存 |
 |--------|---------|------|---------------------|-------------------|----------|
@@ -427,7 +451,7 @@ server:
 
 ### 2、每台每秒 1 条：第一次
 
-`ladder.py` 首次正式使用（[报告](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-30-ladder-1s.md)）：2,000 台通过；5,000 台不合格——403 台掉线，p99 3.3 秒，EMQX 告警 `runq_overload`。守恒成立，应用主机只用了 3.7 核、没有积压。
+`ladder.py` 首次正式使用（[报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-30-ladder-1s.md)）：2,000 台通过；5,000 台不合格——403 台掉线，p99 3.3 秒，EMQX 告警 `runq_overload`。守恒成立，应用主机只用了 3.7 核、没有积压。
 
 这一轮得到一个重要的数：EMQX 每条消息的 CPU 约 0.9 毫秒，而上一节 600 条连接高频发送时约 0.24 毫秒。每台设备各占一条连接、每条消息单独一次网络往返，比少量连接批量发送贵数倍。**连接数才是成本**。
 
@@ -437,7 +461,7 @@ server:
 
 拆分部署下两次出现设备鉴权被拒：EMQX 日志 `http_connector_do_request_failed, reason: timeout`（5 秒），server 端没收到请求，EMQX 随后把一条鉴权连接判为僵尸并重建。最初立项为「鉴权长连接偶发半开」，听上去像上一节 keep-alive 问题的变种。
 
-**取证**（[排查报告](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-30-auth-timeout-investigation.md)）：
+**取证**（[排查报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-30-auth-timeout-investigation.md)）：
 
 1. **两端连接表一致**。闲置约 13 分钟后，EMQX 一侧的 8 条鉴权连接与 server 容器内的 8 条一一对应，队列为空——空闲不会造成半开
 2. **事故都发生在建连突发的开头**。一次是 3 万台档开始建连时（12 次超时），一次是闲置后 300 台集中建连时（116 次超时，同一毫秒批量触发）
@@ -462,7 +486,7 @@ server:
 
 同一机制也解释了上一节 5,000 台档的掉线和 2.5 万台档的成批断开。
 
-**处置与复测**（[复测报告](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-30-ring-timeout-retest.md)）：
+**处置与复测**（[复测报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-30-ring-timeout-retest.md)）：
 
 - EMQX 鉴权回调超时从 5 秒放宽到 10 秒。丢包使鉴权超时这件事在任何网络都可能发生，设备会重连、不丢数据，但没必要卡得这么紧
 - 网卡接收环从 1024 调到 4096。人为把宿主机 CPU 压到约 80% 做对照：1024 时 EMQX 主机丢 5,911 个包，4096 时为 0。接收环只决定能扛多长的停顿，不是根因
@@ -479,7 +503,7 @@ server:
 
 ## 十二、每秒 1 条的设备数上限
 
-宿主机空闲（约 6%）、接收环 4096、鉴权超时 10 秒，继续向上探测（[报告](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-11-01-ladder-1s-higher.md)）：
+宿主机空闲（约 6%）、接收环 4096、鉴权超时 10 秒，继续向上探测（[报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-11-01-ladder-1s-higher.md)）：
 
 | 设备数 | 结论 | 设备收到确认 / InfluxDB 行 | 掉线 | p99 | EMQX 主机 CPU | 应用主机 CPU | EMQX 主机缺缓冲丢包 |
 |--------|------|--------------------------|------|-----|--------------|-------------|-------------------|
@@ -503,11 +527,158 @@ server:
 - 软中断跟不上，接收环来不及补充，宿主侧开始丢包；丢包引发重传与掉线重连，负载进一步上升，所以 CPU 从 5,000 台的 42% 跳到 6,500 台的 88%，增幅远超设备数的增幅
 - EMQX 容器走 Docker 桥接网络，每个包多一次桥接与 NAT，也计在软中断里
 
-**结论**：在这套本地环境下，每台每秒 1 条的设备数上限在 5,000～6,000 台之间。限制来自 EMQX 所在虚拟机的虚拟网卡与内核收包路径，EMQX 本身只用了约 1 核，所以这不是平台或 EMQX 的上限，**不能外推到物理机或云主机**。这个数字只反映本系列对应的提交 `811e441` 当时的这套环境，后续复测结论以仓库最新测试报告为准。
+**结论（11-01，已被后续复测修正）**：在当时这套本地环境下，每台每秒 1 条的设备数上限在 5,000～6,000 台之间。限制来自 EMQX 所在虚拟机的虚拟网卡与内核收包路径，EMQX 本身只用了约 1 核，所以这不是平台或 EMQX 的上限，**不能外推到物理机或云主机**。这个上限后来没有复现：11-02 桥接网络下 6,000 台三轮都通过，11-16 的 8,000～10,000 台也都通过，见下一节。
 
 ---
 
-## 十三、瓶颈迁移总表
+## 十三、11 月的复测与新测法
+
+六天的排查之后，又用两周做复测、补测法，并把 EMQX 的会话参数定了下来。
+
+### 1、每秒 1 条的上限没有复现
+
+| 日期 | 测什么 | 结果 |
+|------|-------|------|
+| 11-02 | EMQX 改用宿主机网络（去掉 Docker 桥接与 NAT），6,000 台各跑三轮 | 桥接三轮都通过（p99 195.4 / 15.6 / 15.5 ms），宿主机网络只过一轮（p99 1,387.6 / 2,994.4 / 15.4 ms），没有稳定收益，保留桥接；桥接 6,500 台单轮通过 |
+| 11-16 | EMQX 主机网卡开 RPS，8,000 / 9,000 / 10,000 台，开、关各跑一遍 | 两边全部通过、守恒、零掉线；p99 开 16 / 18 / 445 ms，关 16 / 19 / 31 ms。NET_RX 软中断落在热点核上的占比开 18.8%、关 17.3%：RSS 已经把收包分散开，RPS 没有收益 |
+
+11-01 的「5,000～6,000 台上限」在这两轮里都没有复现（[网络对照报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-11-02-emqx-network-ab-results.md)、[RPS 对照](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-11-16-connect-storm-outage-replay.md)），说明那个阈值受当时运行环境影响，不是固定的平台极限。反例也有：11-16 一轮未开 RPS 的 6,500 台不合格（p99 1,815 ms、2 次 `runq_overload`），它紧接在断网补传测试之后。10,000 台时最忙的发压进程已到单核 83%，再往上要第二台发压机。
+
+### 2、三种新测法
+
+**连接数固定、逐档提速**。拆分部署，1,000 台设备每台每秒 2 / 5 / 8 条（[报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-11-12-qps-tps-1k-devices.md)）：入库 TPS 2,013 / 5,017 / 8,023，三档守恒、零掉线；8,000 档跑了 3 次、2 次通过，唯一一次不合格是 EMQX 报了约 13 秒的 `runq_overload`，p99 在 37～766 ms 之间波动。报告把**可靠无损 5,000 条/秒（1,000 条连接）**定为对外口径。
+
+**压到崩溃，用来定会话参数**。同样 1,000 台持续提速，换三种 EMQX 会话配置（[报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-11-12-stress-to-failure.md)）：
+
+| 轮次 | EMQX 会话配置 | 不丢数据的上限 | 过载时的表现 |
+|------|--------------|--------------|-------------|
+| 一 | 队列不限、关闭强杀、窗口 65535（当时拆分部署包的取值） | 20,000 条/秒 | 25,000 起积压耗尽整机内存，EMQX 被系统杀掉两次，约 932 万条已确认消息丢失 |
+| 二 | 队列 10 万、开启强杀、窗口 1024 | 12,000 条/秒 | EMQX 不再被杀，但 transport 订阅连接因堆超限被强杀，会话积压整段丢失 |
+| 三（采用） | 队列 5 万、开启强杀、窗口 1024 | 15,000 条/秒 | 连接零强杀；超出部分在队列满后丢弃，丢多少计多少，并有告警 |
+
+独立部署按仓库默认值再压一遍（[报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-11-13-standalone-session-limits.md)）：信箱是 EMQX 默认的 1000 时，每秒 8,000 条 transport 订阅连接就被 `mailbox_overflow` 强杀，丢失 23,258 条已确认消息；18,000～25,000 条/秒被强杀 72～588 次，丢失 40 万～455 万条。连接在队列堆起来之前就被杀了，队列取 10 万还是 5 万没有区别。改为信箱 10000、队列 5 万后全程零强杀、零掉线，8,000～15,000 条/秒无损（15,000 档只因 1 次 `runq_overload` 判不合格）。11-13 起会话上限统一为「队列 5 万、信箱 10000、开启强杀、堆 256MB」，用于全部部署包，取值见 [部署与可观测](./11_deploy)。
+
+**按真实设备画像（对外容量口径）**。画像见第二节（[报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-11-13-loadtest-methods-3-4.md)）：
+
+| 设备数 | 时长 | 消息/秒 | PUBACK = InfluxDB 行 | p99 ms | 应用 / EMQX 主机 CPU |
+|--------|------|---------|---------------------|--------|---------------------|
+| 10,000 | 30 分钟 | 783 | 1,386,235 = 1,386,235 | 30.8 | 12% / 12% |
+| 25,000 | 30 分钟 | 1,958 | 3,420,369 = 3,420,369 | 37.5 | 27% / 28% |
+| 10,000 | 2 小时浸泡 | 783 | 5,544,951 = 5,544,951 | 31.1 | 14% / 13% |
+
+三档可靠上报的业务回执全部收齐，内存与积压不随时间增长；两台虚拟机 CPU 不到 30%，上限没有测到。同一份报告做了连接形态对照：总速率同为 5,000 条/秒，连接从 1,000 增到 5 万，EMQX 内存从 0.57 GB 涨到约 3.6 GB（每条连接约 70 KB）；5 万连接那组宿主机 CPU 平均 89%，结果不可信，只作线索。这再次印证第九节的「连接数本身有成本」。
+
+**同机对照 ThingsBoard**（[报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-11-14-thingsboard-comparison.md)）。同一台 8 vCPU 虚拟机、同一个发压器与判据，1,000 台、每条 3 个测点的最高无损档：ThingsBoard 默认部署 1,000 条/秒，Kafka + Cassandra 部署 3,000 条/秒，Conduit 独立部署 12,000 条/秒。ThingsBoard 两种部署都用官方默认参数、没有调优，数字只代表这台虚拟机。
+
+---
+
+## 十四、集中上线与断网补传
+
+真实设备会成批上线，也会因为网络故障成批断开、恢复后一起补传。11-16 按真实画像 2.5 万台测了这两种冲击（[报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-11-16-connect-storm-outage-replay.md)），失效过程、修法与之后的多活设计都在 [transport 多活与连接风暴](./3_transport_multi_active)，这里只留容量相关的结论：
+
+- **集中上线没有问题**。三种建连速度下 2.5 万台全部一次通过鉴权，零拒绝、零掉线、计数守恒，CONNACK p99 在 63～522 ms 之间。不限速时实际约 1,200 台/秒，是发压机的上限，EMQX 与鉴权回调的建连上限还没有测到
+- **断网补传丢数，根因在平台**。断网 300 秒、恢复后每台每秒补 5 条：PUBACK 2,280,246、InfluxDB 只有 2,029,852，少了 250,394 条，EMQX 的丢弃计数却只有 1。补传洪峰让 transport 订阅连接的信箱超过 10,000 条上限被强杀 5 次（信箱最大 44,243），内存会话随连接销毁，里面的消息不进任何计数器。带 `id` 的设备丢的都在「没收到业务回执」里，会重发；不带 `id` 的有 125,782 条在收到 PUBACK 之后被静默丢掉
+- **先修了发压器**。断网恢复时每个发压进程连续阻塞调用 2,500 次 `reconnect()`，18～42 秒不读套接字，让重连时延与一轮 2,970 台掉线全部失真；改为匀速重连、边连边读后基线零掉线
+- **修复之后**。11-16 transport 改连只供它使用的内部监听器（信箱 20 万），同一场景守恒 2,280,243 = 2,280,243、强杀 0 次，仍因 p99 1,739 ms 不合格（[验收报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-11-16-transport-internal-listener.md)）；11-19 改为身份池多活（当时 K = 64）后同样守恒、零强杀，但 p99 3,785 ms、重连 CONNACK p99 4,082 ms，比单活差，每秒 1 条 8,000 台时两台虚拟机 CPU 也比单活基线高约 7～11 个百分点（[验收报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-11-19-transport-multi-active.md)）。这个回退的原因在 12-02 找到：主要来自订阅连接数 K，见下一节
+
+---
+
+## 十五、一轮调优：G1、Redis 连接池、身份池 K 与 JFR
+
+12-02 在拆分部署上以「每台每秒 1 条、8,000 台、稳态 300 秒」为固定负载做回归对比（[报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-12-02-perf-gc-redis-pool-k.md)），成果合并为提交 `83f63df`。基线是当时的 main（`65a2604`），两轮都不合格：第一轮宿主机 CPU 平均 88%，判为不可信；第二轮可信，掉线 38 台、p99 3,060 ms。
+
+### 1、为什么 JVM 选的是 SerialGC
+
+先回读运行中的环境，发现两处与预想不同：
+
+- **server 与 transport 实际跑的是 SerialGC**。`java -XX:+PrintFlagsFinal` 显示 `UseSerialGC=true`，Prometheus 里的 GC 名是 `Copy` / `MarkSweepCompact`。镜像入口只写了 `-XX:MaxRAMPercentage=75`，没有指定收集器；容器内存上限低于 1792MB（server 1500m、transport 512m）时，JVM 不把它视为服务器级机器，默认选 SerialGC。单线程、全程停顿的收集会让流水线与合批线程整体停住：基线第二轮 server GC 停顿合计 56.0 秒、Full GC 35 次，第一轮单次最长 7.21 秒
+- **Redis 连接在不停地新建**。轻载下 `total_connections_received` 每秒新增约 31 条，常驻客户端只有 7 个。Spring Data Redis 的阻塞命令（带 BLOCK 的 `XREADGROUP`）要用专用连接，没有连接池时每次都新建、关闭
+
+修复（提交 `38e0cb8`）：镜像入口加 `-XX:+UseG1GC`；引入 `commons-pool2` 并配置 `spring.data.redis.lettuce.pool`，server 16、transport 8。连接池只供阻塞命令与事务借用专用连接，普通命令仍走共享连接。收集器的默认选择见 [GC 收集器](/jvm/5_gc_collectors)，连接池的通用取舍见 [池化技术](/high-perf/7_pooling)。
+
+### 2、G1 + 连接池的效果
+
+| 轮次 | 结论 | PUBACK = InfluxDB 行 | 掉线 | p99 ms | 积压峰值 | 应用 / EMQX 主机 CPU | server GC 停顿合计 / 最长（秒） | Redis 新建连接 /s |
+|------|------|---------------------|------|--------|---------|--------------------|-------------------------------|-----------------|
+| 基线 1 | 不可信 | 2,214,422 / 2,214,484 | 716 | 10,124 | 116,777 | 61% / 89% | 83.9 / 7.21（Full GC 38 次） | 36.6 |
+| 基线 2 | 不合格 | 2,388,928 / 2,388,928 | 38 | 3,060 | 98,911 | 67% / 76% | 56.0 / 0.55（Full GC 35 次） | 77.2 |
+| G1 + 池 第 1 轮（K = 64） | 通过 | 2,399,982 / 2,399,982 | 0 | 211 | 24,821 | 70% / 70% | 14.7 / 0.44（无 Full GC） | 0.26 |
+| G1 + 池 第 2 轮（K = 64） | 通过 | 2,399,982 / 2,399,982 | 0 | 638 | 64,218 | 70% / 71% | 14.8 / 0.10 | 0.26 |
+
+同一负载从不合格变成两轮合格；server GC 停顿合计降为约四分之一，Full GC 消失；Redis 新建连接从每秒 37～77 条降到约 0.26 条。这是这一轮最大的收益。基线 1 的「PUBACK < InfluxDB 行」不是丢数，是设备掉线时已经入库、但 PUBACK 没送回发压端的消息。
+
+### 3、身份池 K 对照：默认改为 16
+
+K 是 transport 身份池的大小，也就是 EMQX 上共享订阅连接的条数（含义见 [transport 多活与连接风暴](./3_transport_multi_active)）。对照时单连接会话队列随 K 调整，总缓冲都约 96 万条：
+
+| K（单连接队列） | 轮次 | 结论 | 掉线 | p99 ms | 应用 / EMQX 主机 CPU |
+|---------------|------|------|------|--------|--------------------|
+| 64（1.5 万） | G1 + 池 第 1 / 2 轮 | 通过 / 通过 | 0 / 0 | 211 / 638 | 70% / 70%、70% / 71% |
+| 64（1.5 万） | 复测 | 不合格 | 415 | 6,374 | 68% / 70% |
+| 16（6 万） | 第 1 / 2 轮 | 通过 / 通过 | 0 / 0 | 43 / 32 | 65% / 66%、65% / 66% |
+| 8（12 万） | 第 1 / 2 轮 | 通过 / 通过 | 0 / 0 | 17 / 22 | 61% / 61%、60% / 63% |
+
+K = 64 复测期间 EMQX 日志有 `long_schedule` 46 次、`runq_overload` 4 次（调度器过载），K = 16 与 8 的四轮都是 0 次。两个 transport 实例的进程 CPU：K = 64 约 6.3%～7.2%，K = 16 约 5.5%，K = 8 约 4.4%～5.0%。报告的判断是：11-19 多活后稳态 CPU 上升、p99 回退，主要来自订阅连接数 K，而不是多活本身。积压峰值在同一配置的两轮之间可差 2～4 倍，只作参考。
+
+断网补传是当初选 K = 64 的依据，改默认值前要在同条件下复跑。前两次复跑都被环境干扰（见下一小节），第三次在 InfluxDB 4 GB、EMQX 主机上的无关服务停掉、上一轮积压排空之后进行：
+
+| K | 结论 | 发出 / PUBACK / InfluxDB 行 | EMQX 丢弃 | 掉线 | p99 ms | 重连 CONNACK p99 ms | 总线积压峰值 | 应用 / EMQX 主机 CPU |
+|---|------|---------------------------|----------|------|--------|-------------------|------------|--------------------|
+| 16 | 不合格（仅 p99 > 1000 ms） | 2,280,242 / 2,280,242 / 2,280,242 | 0 | 0 | 3,120 | 1,256 | 82,369 | 27% / 33% |
+| 64 | 不合格 | 2,279,077 / 2,279,077 / 2,279,077 | 4 | 12 | 11,004 | 28,119 | 207,026 | 37% / 42% |
+
+两者都守恒、都只因时延不合格，但 K = 16 零丢弃、零掉线，p99 与重连 CONNACK p99 分别约为 K = 64 的 28% 与 4.5%，积压峰值约为 40%。真实画像 2.5 万台在 K = 16 下也通过，p99 129 ms。
+
+决定（所有者 12-02 批准，提交 `cf66532`）：
+
+- 默认 K 由 64 改为 16，zone `transport` 的单连接会话队列由 1.5 万改为 6 万，总缓冲仍是 16 × 6 万 ≈ 96 万条
+- 不取 K = 8：它的稳态略优，但 K = 16 给 transport 横向扩展留了更多余量——每个实例至少要持有一个身份，存活实例数超过 K × 0.5 即告警
+- 已有部署保持 K = 64 无害（Redis 里的 K 优先于配置，且只增不减）；要改成 16 必须先清掉多出的会话，步骤见 [部署与可观测](./11_deploy)
+
+### 4、InfluxDB 内存上限改为 4g
+
+第一次复跑断网补传（K = 16 与 64 各一轮）都丢了数（缺 3,788 行与 17,894 行，K = 64 那轮开始时上一轮约 27 万条积压还没排空），回读日志与指标后发现原因不在 K：
+
+- **InfluxDB 写缓冲超过内存阈值后强制快照**。日志 `forcing snapshot as buffer size > mem threshold`（约 1.09 GB > 1 GB），容器用到 1.83 GB / 2 GB。快照期间 server 写 InfluxDB 报 `HttpTimeoutException`，退避到 16 秒，流水线平均每批只有 177 条，`influx` 阶段最长 96 秒，总线积压涨到 60～90 万
+- **Java 容器贴着内存上限**。G1 加 `MaxRAMPercentage=75` 时，transport 已提交堆 384 MB 加非堆约 165 MB，超过了 512 MB；cgroup `memory.events` 的 `max` 计数 server 3,270 次、transport-2 2,083 次（没有 OOM）。G1 的记忆集等本地结构、元空间、直接缓冲区与线程栈都在堆外，于是改为 `MaxRAMPercentage=60`（提交 `c5acc9f`）
+- **EMQX 主机内存 90%**：同机一套无关的开发服务占了约 4 GB。另有 Redis 后台 RDB 保存，让 transport 的 `XADD` 出现 2 秒超时重试
+
+把 InfluxDB 内存上限设为 4 GB（强制快照阈值随之从 1 GiB 升到约 2 GiB）、停掉 EMQX 主机上的无关服务之后，K = 64 同场景复跑计数守恒（2,279,077），积压峰值 207,026，回到 11-19 的水平；之后 K = 16 那一轮 InfluxDB 写超时 0 次、强制快照 0 次。部署包的 InfluxDB 内存上限默认值随后改为 4g（提交 `9e713df`）。所以第一次那两轮的丢数主要来自 InfluxDB 强制快照与 EMQX 主机内存，不能用来比较 K。
+
+### 5、JFR 剖析与两项 server 优化
+
+负载稳定下来之后，用 JFR 看 CPU 花在哪：8,000 条/秒下对 server 与 transport-1 各录 180 秒（`-XX:StartFlightRecording`，延迟 150 秒开始）。这一轮因 JFR 开销宿主机 CPU 平均 86%，判为不可信，只用于剖析。
+
+- **server 有 23.4% 的 CPU 采样落在 `DefaultRedisScript.getSha1`**。资源型脚本源每次取 SHA1 都要检查资源的修改时间，在 fat jar 里就是打开一次嵌套 jar 的 URL；而最新值与在线状态的批量写入按设备逐条 `EVALSHA`，每台设备两次。分配压力里约 12% 是 `NestedUrlConnectionResources` / `JarUrlConnection` / `URL`
+- server 的第二热点是身份预取，约 8%（`MGET` 加 Jackson 反序列化）
+- transport 的采样分散在 netty、HiveMQ 客户端与 Lettuce 的 I/O 上，没有单点热点，这次不改
+
+**优化一：Lua 脚本改用文本型脚本源**（提交 `d9a29a9`）。新增 `LuaScripts.load`，加载时读一次资源；`LatestValueStore`、`PresenceStore` 的 SHA1 改为常量。各轮计数都守恒：
+
+| 轮次 | 结论 | p99 ms | 积压峰值 | 应用 / EMQX 主机 CPU | server 进程 CPU |
+|------|------|--------|---------|--------------------|----------------|
+| K = 16 基线 第 1 / 2 轮 | 通过 / 通过 | 43 / 32 | 39,492 / 94,219 | 65% / 66% | 0.148 / 0.152 |
+| 第 1 轮 | 不合格（p99） | 1,411 | 27,085 | 53% / 67% | 0.081 |
+| 第 2 轮 | 通过 | 666 | 75,606 | 52% / 65% | 0.063 |
+| 第 3 轮 | 通过 | 73 | 89,078 | 51% / 67% | 0.058 |
+| 第 4 轮 | 通过 | 96 | 137,051 | 50% / 65% | 0.055 |
+
+server 进程 CPU 是 `process_cpu_usage`，占全部核的比例。第 1 轮部署后立即开始，transport 还在重启后的身份再平衡，两个 transport 同时出现 Redis 命令超时与 `XADD` 重试；第 2 轮 server 与 transport-1 同时出现 781 / 370 ms 的 GC 停顿，判断为虚拟机被宿主机挂起。两者都不归因于本改动。效果：server CPU 约降 63%（0.15 → 0.055），应用主机 CPU 65% → 50%，server GC 累计时间 14.0 → 8.6 秒。
+
+**优化二：流水线批量回源设备身份**（提交 `e0e24f1`）。上表的积压峰值仍然不低，流水线的分阶段计时指出了来源：同一批设备的身份缓存同时过期（TTL 5 分钟）时，逐台进入系统模式（`callAsSystem`）再做单行查询，让这一批的身份阶段长达 9～19 秒，同时刷出 8,000 行系统模式 INFO。第六节的 `MGET` 预取只省掉了缓存命中时的往返，没覆盖「整批同时未命中」。改为一次进入系统模式、按每块 1,000 个做 `IN` 查询（`DeviceIdentityMapper.findIdentities`），再用一次 pipeline 回填缓存（`DeviceIdentityCache.putAll`，TTL 不变）：
+
+| 轮次 | 结论 | p99 ms | 积压峰值 | 应用 / EMQX 主机 CPU | server 进程 CPU | 身份阶段最长 |
+|------|------|--------|---------|--------------------|----------------|------------|
+| 第 1 轮 | 不合格（EMQX 过载告警 1 次） | 932 | 15,522 | 51% / 68% | 0.077 | 0.69 秒 |
+| 第 2 轮 | 通过 | 58 | 12,846 | 49% / 64% | 0.054 | 0.69 秒 |
+
+效果：身份阶段最长 9～19 秒 → 0.69 秒；积压峰值 7.6～13.7 万 → 1.3～1.6 万，约降 88%。第 1 轮不合格只因 EMQX 1 次过载告警（零强杀、零掉线、守恒），与 server 改动无关。合并前在 Maven 容器里跑了全量单元与集成测试（Common 16 / 26、Transport 194 / 19、Server 2,446 / 318），全部通过；e2e 没跑，因为改动只在 server 内部。
+
+还没做的候选（各需单独压测）：把最新值与在线状态两个 Lua 合成一次调用；InfluxDB 分块并行写；流里存原始字节代替 Base64、去掉 `attr.topic`；身份进程内短缓存（会推迟停用与重置密钥的生效，涉及语义，暂不做）。两项优化之后断网补传没有复测。剖析工具怎么选见 [性能分析工具](/high-perf/3_profilers)。
+
+---
+
+## 十六、瓶颈迁移总表
 
 | 次序 | 瓶颈 | 怎么发现的 | 修复 | 修复前 → 修复后 |
 |------|------|-----------|------|----------------|
@@ -520,69 +691,96 @@ server:
 | 7 | 文件描述符软限制 1024 | 900 台时 EMQX 崩溃循环，日志 `emfile` | `ulimits.nofile` 1048576 | 约 1,000 台即崩溃 → 不再崩溃 |
 | 8 | 鉴权长连接被 Tomcat 关闭 | EMQX 日志 `reason: closing` | Tomcat keep-alive 30 分钟、不限请求数 | 偶发鉴权被拒 → 0 |
 | 9 | 宿主机 CPU 紧张 → 虚拟网卡丢包 | 两端连接表、虚拟机冻结记录、虚拟化层丢包计数 | 清理宿主机、接收环 4096、鉴权超时 10 秒 | 5,000 台掉线 403 → 掉线 0，p99 15 ms |
-| 10 | EMQX 主机内核收包软中断 | `/proc/stat` 构成、网卡队列中断分布 | 未解决，属本地虚拟化网络的上限 | 每秒 1 条 5,000 台通过，6,000 台起不合格 |
+| 10 | EMQX 主机内核收包软中断（11-01 的判断） | `/proc/stat` 构成、网卡队列中断分布 | 没有改动；宿主机网络与 RPS 对照都没有收益 | 11-01 时 6,000 台起不合格 → 后续复测 8,000～10,000 台通过 |
+| 11 | 会话参数：信箱默认 1000；拆分部署队列不限、不强杀 | 压到崩溃；独立部署按默认值压测 | 全部部署包统一为队列 5 万、信箱 10000、开启强杀、堆 256MB | 8,000 条/秒即强杀丢数 / EMQX 被系统杀掉 → 15,000 条/秒内无损，超出按计数丢弃 |
+| 12 | 补传洪峰下 transport 订阅连接被信箱强杀 | 断网补传守恒差 25 万条；EMQX 日志 `mailbox_overflow` | 内部监听器与专用 zone；身份池多活 | 少 250,394 条 → 守恒、零强杀 |
+| 13 | Java 服务实际跑 SerialGC；Redis 阻塞读没有连接池 | 回读 `PrintFlagsFinal`、`total_connections_received` | 显式 G1；Lettuce 连接池 | 8,000 台掉线 38、p99 3,060 ms → 零掉线、p99 211 / 638 ms |
+| 14 | 身份池 K = 64，订阅连接多，EMQX 调度器过载 | K 对照 | 默认 K = 16，单连接队列 6 万 | 三轮一轮掉线 415 台 → 两轮全过；断网补传 p99 11,004 → 3,120 ms |
+| 15 | InfluxDB 写缓冲触发强制快照；Java 容器贴着内存上限 | InfluxDB 日志、cgroup `memory.events` | InfluxDB 内存 4g；最大堆为容器上限的 60% | 断网补传丢数、积压 60～90 万 → 守恒、强制快照 0 次 |
+| 16 | 每次取 Lua 脚本 SHA1 都去 jar 里检查资源 | JFR：23.4% 的 CPU 采样 | 文本型脚本源 | server 进程 CPU 0.15 → 0.055 |
+| 17 | 身份缓存整批同时过期，逐台回源 | 流水线「身份阶段」计时 | 批量回源、一次回填 | 身份阶段最长 9～19 秒 → 0.69 秒，积压峰值约降 88% |
 
-当前的容量口径：
+当前的容量口径（到提交 `83f63df` 为止，全部测自一台物理机上的虚拟机）：
 
-- **单机部署**（8 vCPU 虚拟机，600 条连接）：可靠无损 11,500 条/秒，13,000 为边缘，16,000 是硬件墙
-- **拆分部署**（两台 8 vCPU 虚拟机，与发压机同在一台物理机）：每台每 10 秒 1 条时 2.5 万台无损；每台每秒 1 条时 5,000 台通过，6,000 台起掉线
-- 两组数字都反映提交 `811e441` 当时的这套本地环境，尤其是虚拟化网络的上限，不是平台的上限；后续复测结论以仓库最新测试报告为准
+- **单机部署，少量高频连接**（10-29，600 条连接，压测机自定的信箱 10000、窗口 1024、批 512）：可靠无损 11,500 条/秒，13,000 为边缘，16,000 是硬件墙。这是历史数字，之后没有按这组配置复测
+- **独立部署按仓库默认值**（11-13，1,000 条连接，信箱 10000、队列 5 万）：8,000～15,000 条/秒无损，18,000 起超出部分按计数丢弃
+- **拆分部署，连接数固定逐档提速**（11-12，1,000 条连接）：可靠无损 5,000 条/秒，8,000 为边缘；报告把 5,000 定为对外口径
+- **拆分部署，每台每秒 1 条**：11-01 测出的「6,000 台起不合格」已被后续复测修正；11-16 单活时 8,000～10,000 台通过，12-02 在 G1、K = 16 下 8,000 台两轮合格（p99 43 / 32 ms），更高档位要分机发压
+- **拆分部署，真实画像**（11-13）：2.5 万台 30 分钟无损，1 万台 2 小时浸泡无损，上限没有测到
+- **断网补传**（12-02，K = 16）：2.5 万台断网 5 分钟后补传，计数守恒、零丢弃、零掉线，只因 p99 3,120 ms 不合格
 
 ---
 
-## 十四、方法教训
+## 十七、方法教训
 
-六天里结论被推翻了好几次，每次推翻都留下一条纪律：
+前后一个多月里结论被推翻了好几次，每次推翻都留下一条纪律：
 
 - **只看客户端会把失败判成通过**。PUBACK 只说明 Broker 收下了。每一轮都要同时看服务端的 lag、丢弃、死信和实际行数
 - **速率证明不了不丢，计数才行**。先守恒，再谈吞吐
+- **丢弃计数为 0 不等于没丢**。连接被强杀时随会话销毁的消息不进任何计数器：11-16 断网补传少了 25 万条，EMQX 的丢弃计数只有 1。能发现它的只有守恒
 - **先确认喂进去的量**。接入量恰好是名义目标的固定比例，先查负载端
 - **改远程配置必须回读**。`sed` 管道符没转义、`docker compose up -d` 没重建容器、配置键写错层级，都是命令成功但没生效；一组「调大有效」的数据差点就是这么来的
 - **压测前回读运行中的实际配置**，不以仓库内容为准。部署漂移曾让一条决定写错
+- **没写的参数也是配置**。镜像入口没指定收集器，容器内存上限又低于 1792MB，JVM 就选了 SerialGC，此前的压测都跑在它上面。回读要覆盖 JVM 实际生效的参数，不只是自己写下的那几项
 - **只看吞吐会漏掉失效**。容量参数要同时核对吞吐与失效日志；搜强杀日志要用 `check_oom_shutdown|maximum heap size|mqueue_is_full|mailbox_overflow` 四个关键词，只搜一个会得到 0 条
 - **模型与实测不符时先怀疑模型**。「每条 6 次往返」的模型预测 1,100，实测 2,943，错的是模型
-- **单次结果说明不了什么**。同一配置两轮能差 33%；墙附近 13,000 三次过两次。结论分强弱，速率按区间理解
+- **先剖析再优化**。JFR 直接指出 server 有 23.4% 的 CPU 花在取脚本 SHA1 上，这类热点靠读业务代码很难想到
+- **单次结果说明不了什么**。同一配置两轮能差 33%；墙附近 13,000 三次过两次；积压峰值同一配置两轮可差 2～4 倍。结论分强弱，速率按区间理解
+- **环境干扰没排除的对照不下结论**。12-02 第一次断网补传的 K 对照被 InfluxDB 强制快照与 EMQX 主机内存干扰，报告写明不能据此比较 K，换了条件再比
 - **那 1 秒等待在攒批**。看上去是浪费的等待，可能正是吞吐的来源
-- **本地虚拟机压测先看宿主机**。宿主机不紧张、网卡缺缓冲丢包计数没有增长，再相信结果
+- **本地虚拟机压测先看宿主机**。宿主机不紧张、网卡缺缓冲丢包计数没有增长，再相信结果；11-01 的设备数上限就是被后来更干净的环境推翻的
 
 ---
 
-## 十五、验证
+## 十八、验证
 
 本篇的结论都来自仓库里的测试报告，失败和无效的尝试也在报告里如实保留。
 
 | 结论 | 证据 | 类型 |
 |------|------|------|
-| 流水线吞吐 = 批大小 ÷ WAL 刷盘 1 秒；修复后排空约 2,780 条/秒 | [load-test-and-pipeline-ceiling](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-27-load-test-and-pipeline-ceiling.md) | 压力测试 + 根因定位 |
-| 超限批次按字节切块、413 不可恢复 | [`TelemetryWriterTest`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/telemetry/TelemetryWriterTest.java) | 单元 |
-| 磁盘持久会话是楔死的直接成因，`retry_interval` 无关 | [emqx-durable-session-wedge](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-28-emqx-durable-session-wedge.md) | 对比实验 |
-| 改内存会话后不楔死，五个故障场景不丢数据 | [session-wedge-fix-verification](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-28-session-wedge-fix-verification.md)、[`ReliabilityE2EIT`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-e2e/src/test/java/dev/conduit/e2e/ReliabilityE2EIT.java) | 压测复验 + e2e |
-| 过载时 EMQX 先 PUBACK 再丢弃；10 万条队列撑爆连接进程堆 | [capacity-and-bottleneck](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-28-capacity-and-bottleneck.md) | 压力测试 |
-| 在途窗口应为批的若干倍；Java 容器必须设内存上限 | [throughput-ab](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-28-throughput-ab.md) | 对照实验 |
-| 停滞判定、批大于窗口才告警、堆按实际触发值算阈值 | [`SessionMonitorTest`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-transport/src/test/java/dev/conduit/transport/monitor/SessionMonitorTest.java) | 单元 |
-| 入库上限由每条 2 次 Redis 往返决定；批量写与逐条写结果一致 | [pipeline-redis-roundtrips](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-28-pipeline-redis-roundtrips.md)、[pipeline-batch-redis](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-28-pipeline-batch-redis.md) | 根因定位 + 集成 |
-| 「8,300 天花板」是发压器假象 | [capacity-after-batching](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-29-capacity-after-batching.md)（头部的作废说明） | 已作废的容量测试 |
-| 单连接进程单核封顶；共享订阅后可靠无损 11,500 条/秒；负载下强杀主实例零丢失 | [vm-max-throughput](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-29-vm-max-throughput.md) | 容量 + 压力 + 故障注入 |
-| 鉴权按原因计数；模拟器不再作废压测设备密钥 | [mqtt-auth-deny-reasons](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-30-mqtt-auth-deny-reasons.md)、[simulator-exclude-loadtest-product](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-30-simulator-exclude-loadtest-product.md) | 单元 + 实机核对 |
-| EMQX 与内核网络占忙碌 CPU 约 70% | [cpu-breakdown-12k](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-30-cpu-breakdown-12k.md) | 压力测试 + 剖析 |
-| 文件描述符 1024 时约 1,000 台即崩溃 | [soak-900-devices](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-30-soak-900-devices.md) | 压力测试 |
-| 每 10 秒 1 条 2 万台无损；Tomcat keep-alive 修复鉴权偶发失败 | [device-ladder-split](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-30-device-ladder-split.md) | 容量测试 |
-| 鉴权超时源于宿主机 CPU 紧张导致的虚拟网卡丢包 | [auth-timeout-investigation](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-30-auth-timeout-investigation.md) | 故障排查 |
-| 接收环 4096 消除丢包；5,000 台 × 每秒 1 条、2.5 万台 × 每 10 秒 1 条通过 | [ring-timeout-retest](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-30-ring-timeout-retest.md) | 对照 + 容量测试 |
-| 每秒 1 条 6,000 台起不合格，瓶颈是内核收包软中断 | [ladder-1s-higher](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-11-01-ladder-1s-higher.md) | 容量测试 |
+| 流水线吞吐 = 批大小 ÷ WAL 刷盘 1 秒；修复后排空约 2,780 条/秒 | [load-test-and-pipeline-ceiling](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-27-load-test-and-pipeline-ceiling.md) | 压力测试 + 根因定位 |
+| 超限批次按字节切块、413 不可恢复 | [`TelemetryWriterTest`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/telemetry/TelemetryWriterTest.java) | 单元 |
+| 磁盘持久会话是楔死的直接成因，`retry_interval` 无关 | [emqx-durable-session-wedge](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-28-emqx-durable-session-wedge.md) | 对比实验 |
+| 改内存会话后不楔死，五个故障场景不丢数据 | [session-wedge-fix-verification](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-28-session-wedge-fix-verification.md)、[`ReliabilityE2EIT`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-e2e/src/test/java/dev/conduit/e2e/ReliabilityE2EIT.java) | 压测复验 + e2e |
+| 过载时 EMQX 先 PUBACK 再丢弃；10 万条队列撑爆连接进程堆 | [capacity-and-bottleneck](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-28-capacity-and-bottleneck.md) | 压力测试 |
+| 在途窗口应为批的若干倍；Java 容器必须设内存上限 | [throughput-ab](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-28-throughput-ab.md) | 对照实验 |
+| 停滞判定、批大于窗口才告警、堆按实际触发值算阈值 | [`SessionMonitorTest`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-transport/src/test/java/dev/conduit/transport/monitor/SessionMonitorTest.java) | 单元 |
+| 入库上限由每条 2 次 Redis 往返决定；批量写与逐条写结果一致 | [pipeline-redis-roundtrips](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-28-pipeline-redis-roundtrips.md)、[pipeline-batch-redis](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-28-pipeline-batch-redis.md) | 根因定位 + 集成 |
+| 「8,300 天花板」是发压器假象 | [capacity-after-batching](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-29-capacity-after-batching.md)（头部的作废说明） | 已作废的容量测试 |
+| 单连接进程单核封顶；共享订阅后可靠无损 11,500 条/秒；负载下强杀主实例零丢失 | [vm-max-throughput](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-29-vm-max-throughput.md) | 容量 + 压力 + 故障注入 |
+| 鉴权按原因计数；模拟器不再作废压测设备密钥 | [mqtt-auth-deny-reasons](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-30-mqtt-auth-deny-reasons.md)、[simulator-exclude-loadtest-product](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-30-simulator-exclude-loadtest-product.md) | 单元 + 实机核对 |
+| EMQX 与内核网络占忙碌 CPU 约 70% | [cpu-breakdown-12k](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-30-cpu-breakdown-12k.md) | 压力测试 + 剖析 |
+| 文件描述符 1024 时约 1,000 台即崩溃 | [soak-900-devices](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-30-soak-900-devices.md) | 压力测试 |
+| 每 10 秒 1 条 2 万台无损；Tomcat keep-alive 修复鉴权偶发失败 | [device-ladder-split](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-30-device-ladder-split.md) | 容量测试 |
+| 鉴权超时源于宿主机 CPU 紧张导致的虚拟网卡丢包 | [auth-timeout-investigation](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-30-auth-timeout-investigation.md) | 故障排查 |
+| 接收环 4096 消除丢包；5,000 台 × 每秒 1 条、2.5 万台 × 每 10 秒 1 条通过 | [ring-timeout-retest](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-30-ring-timeout-retest.md) | 对照 + 容量测试 |
+| 每秒 1 条 6,000 台起不合格，瓶颈是内核收包软中断（11-01；后续复测未复现） | [ladder-1s-higher](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-11-01-ladder-1s-higher.md) | 容量测试 |
+| 宿主机网络没有稳定收益；桥接下 6,000 台三轮通过 | [emqx-network-ab-results](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-11-02-emqx-network-ab-results.md) | 回归对比 + 容量探测 |
+| 1,000 条连接可靠无损 5,000 条/秒，8,000 为边缘 | [qps-tps-1k-devices](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-11-12-qps-tps-1k-devices.md) | 容量测试 |
+| 会话不设上限时 EMQX 被系统杀掉、约 932 万条丢失；队列 5 万时连接零强杀 | [stress-to-failure](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-11-12-stress-to-failure.md) | 压力测试 |
+| 信箱 1000 时 8,000 条/秒即被强杀；统一会话上限后 15,000 条/秒内无损 | [standalone-session-limits](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-11-13-standalone-session-limits.md) | 压力测试 |
+| 真实画像 2.5 万台 30 分钟、1 万台 2 小时无损；连接越多 EMQX 内存越高 | [loadtest-methods-3-4](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-11-13-loadtest-methods-3-4.md) | 容量测试 + 回归对比 |
+| 同机同判据下与 ThingsBoard 的吞吐对照 | [thingsboard-comparison](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-11-14-thingsboard-comparison.md) | 容量测试 |
+| 集中上线无问题；断网补传因订阅连接被强杀少 250,394 条；RPS 没有收益 | [connect-storm-outage-replay](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-11-16-connect-storm-outage-replay.md) | 压力测试 + 回归对比 |
+| 改连内部监听器后断网补传守恒、零强杀 | [transport-internal-listener](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-11-16-transport-internal-listener.md) | 压力测试 + 回归对比 |
+| 多活后断网补传守恒但时延回退 | [transport-multi-active](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-11-19-transport-multi-active.md) | 验收 + 压力测试 + 故障注入 |
+| G1 与连接池消除不合格；K = 16 优于 64；InfluxDB 4g 消除强制快照；两项 server 优化的效果 | [perf-gc-redis-pool-k](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-12-02-perf-gc-redis-pool-k.md) | 回归对比 + 剖析 |
+| Lua 脚本只在加载时读一次资源 | [`LuaScriptsTest`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/config/LuaScriptsTest.java) | 单元 |
+| 多台身份未命中只进入一次系统模式并带 TTL 回填 | [`DeviceIdentityLookupIT`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/device/DeviceIdentityLookupIT.java) | 集成 |
 
 ---
 
-## 十六、已知限制与没做的
+## 十九、已知限制与没做的
 
-- **本篇的数字与结论只到提交 `811e441` 为止**，后续复测结论以仓库最新测试报告为准
-- **所有数字都来自一台物理机上的虚拟机**。发压机与被测虚拟机抢同一组 CPU 和内存，拆分部署的数字反映的是虚拟化网络的上限；平台真正的上限要在物理机、云主机或分机发压下重测，`ladder.py` 的多机分片模式写好了但还没在正式一轮里用过
-- **每秒 1 条的上限只定位到 5,000～6,000 台之间**，1 万～2 万台的档位因为阶梯在首个不合格档即停而没有执行；网卡收包集中在一个队列的原因没有查明
-- **降低收包开销的方向还没有结论**。[交接文档](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/handoffs/2026-11-02-split-loadtest-ceiling.md) 列了三个候选：EMQX 容器改用宿主机网络（去掉 Docker 桥接与 NAT）、给网卡开 RPS / RFS 把收包分散到多个核、换物理机或另找电脑发压。在本篇依据的提交里它们都还是待定方向，没有对照数据
-- **「1,000 台设备逐档提速」的 QPS / TPS 计划没有执行**。它用来在连接数固定的前提下单独刻画消息吞吐，[计划](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/superpowers/plans/2026-10-30-qps-tps-1k-devices-test-plan.md) 已写好
-- **单机 11,500 条/秒的配置没有进仓库默认值**。压测机上的信箱 10000、窗口 1024、批 512 是按「这台机器上不崩溃的最大吞吐」取的；信箱 1000 与共享订阅的组合没有测过
-- **10 万条队列满载会撑爆连接进程的堆**。实测队列填满时会话进程堆到 513 MB，超过 384 MB 的实际上限被杀，约合每条 5.4 KB。「覆盖主备切换窗口」要求队列大，「不撑爆堆」要求队列小，两者冲突，默认值仍是 100000，调大前必须先确认堆余量
-- **没有长时间浸泡**。最长的一档是 300 秒稳态；压测机磁盘只有 16 GB
+- **本篇的数字与结论到提交 `83f63df` 为止**，之后的复测以仓库最新测试报告为准
+- **所有数字都来自一台物理机上的虚拟机**。发压机与被测虚拟机抢同一组 CPU 和内存；平台真正的上限要在物理机、云主机或分机发压下重测，`ladder.py` 的多机分片模式写好了但还没在正式一轮里用过
+- **每秒 1 条的设备数上限没有测到**。10,000 台时最忙的发压进程已到单核 83%，更高档位要第二台发压机；12-02 的调优只跑了 8,000 台一档
+- **降低收包开销的两个方向都没有收益**。EMQX 改用宿主机网络（11-02）三轮只过一轮，网卡开 RPS（11-16）软中断分布几乎不变；换物理机或另找电脑发压还没做（[交接文档](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/handoffs/2026-11-02-split-loadtest-ceiling.md)）
+- **断网补传仍不合格**。12-02 K = 16 计数守恒、零丢弃、零掉线，但 p99 3,120 ms；两项 server 优化之后没有复测，第十五节列的候选优化也都没做
+- **建连速度的上限没有测到**。集中上线时发压机约 1,200 台/秒先到顶
+- **单机 11,500 条/秒那组配置只部分进了默认值**。信箱 10000 已是全部部署包的默认值；窗口 1024、批 512 只用在拆分部署包，独立部署包仍是窗口 512、批 64
+- **会话队列与内存要一起算**。实测每条消息在会话里占约 1.9～5.4 KB，默认 16 个 transport 会话 × 6 万条全部积满时约需 1.7～4.9 GB；10 万条队列会撑爆 384 MB 的连接进程堆，这是全局队列从 10 万降到 5 万的原因。调大 K 或队列前要先核对 EMQX 主机内存
+- **浸泡只做到 2 小时**（1 万台真实画像）
 - **没有混合租户负载**。一个高负载租户会不会拖慢其他租户，要等 [多租户与授权](./6_tenant) 里提到的配额与资源治理做完才有意义
 - **延迟下限由 WAL 刷盘间隔决定**。4,000 条/秒时端到端延迟 P50 约 1.5 秒，其中约 0.9 秒在等 InfluxDB 刷盘；缩短它会让吞吐下降，是延迟换吞吐与持久性的取舍
 
@@ -590,22 +788,27 @@ server:
 
 ## 小结
 
-- 合格判据是计数守恒：客户端 PUBACK 数 = InfluxDB 实际行数，丢弃、死信、失效日志为 0；阶梯压测再加掉线、p99、积压、过载告警和发压机 CPU 五条。对外只用入库 TPS，因为过载时 EMQX 先确认再丢弃
+- 合格判据是计数守恒：客户端 PUBACK 数 = InfluxDB 实际行数，丢弃、死信、失效日志为 0；阶梯压测再加掉线、p99、积压、过载告警和结果可信五条。对外只用入库 TPS，因为过载时 EMQX 先确认再丢弃
 - 流水线最初被钉在 100 条/秒：每批只写一次 InfluxDB，写入等 WAL 刷盘 1 秒，批固定 100。批可配、写入按字节切块、413 改判不可恢复之后排空约 2,780 条/秒
 - EMQX 磁盘持久会话在约 3.3 万条积压下楔死，所有健康信号为绿，重启只会进入重放超堆的死循环。改内存持久会话后丢弃可见、可自愈，另加会话监控把「投递停滞」接进健康检查
 - transport 微批加上「窗口为批的若干倍且远小于信箱上限」把投递从约 1,230 提到约 4,000 条/秒；流水线把每条 2 次 Redis 往返改成批量后，出口不再是最窄处
-- EMQX 每条连接是一个单核封顶的进程。主实例开 4 条连接做共享订阅、同批合并最新值之后，8 vCPU 虚拟机上可靠无损 11,500 条/秒，负载下强杀主实例零丢失，墙移到了硬件
-- 连接数本身有成本：600 条连接的吞吐不能换算成设备数。拆分部署下每 10 秒 1 条 2.5 万台无损，每秒 1 条 5,000 台通过、6,000 台起掉线，瓶颈是 EMQX 主机的内核收包软中断
+- EMQX 每条连接是一个单核封顶的进程。主实例开 4 条连接做共享订阅、同批合并最新值之后，8 vCPU 虚拟机上可靠无损 11,500 条/秒（10-29 的压测机配置），墙移到了硬件
+- 连接数本身有成本：少量连接的吞吐不能换算成设备数。11-01 测出的「每秒 1 条 6,000 台起掉线」后来没有复现，11-16 的 8,000～10,000 台都通过；真实画像 2.5 万台 30 分钟、1 万台 2 小时无损
 - 鉴权超时与成批掉线的根因在三层之下：宿主机 CPU 紧张让虚拟机短暂冻结，虚拟网卡在宿主侧丢包，TCP 重传超过了 5 秒鉴权超时
+- 压到崩溃定下了会话参数：队列不设上限会让 EMQX 整个被系统杀掉，信箱 1000 会让订阅连接在 8,000 条/秒就被强杀；全部部署包统一为队列 5 万、信箱 10000、开启强杀
+- 断网补传洪峰让 transport 订阅连接被信箱强杀，内存会话里 25 万条静默丢失、不进任何计数器；改连内部监听器后守恒、零强杀，多活之后时延回退
+- 12-02 的调优：Java 服务实际跑的是 SerialGC，改 G1 加 Redis 连接池后 8,000 台从不合格变为合格；K = 16 比 64 少了调度器过载，成为默认值；InfluxDB 内存 4g 消除强制快照；JFR 引出的两项 server 优化让 server CPU 约降 63%、积压峰值约降 88%
 - 有一份容量报告当天作废：发压器少喂了 1/6，接入量恰好是名义目标的固定比例。之后才有了「等 CONNACK」「回读配置」「守恒判据」这几条纪律
 
 ## 参考资料
 
-- Conduit IoT 压测脚本与读数口径：[https://github.com/Clarence404/conduit-iot/blob/811e441/docs/script/loadtest/README.md](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/script/loadtest/README.md)
-- Conduit IoT 测试报告目录：[https://github.com/Clarence404/conduit-iot/tree/811e441/docs/test-reports](https://github.com/Clarence404/conduit-iot/tree/811e441/docs/test-reports)
+- Conduit IoT 压测脚本与读数口径：[https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/script/loadtest/README.md](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/script/loadtest/README.md)
+- Conduit IoT 测试报告目录：[https://github.com/Clarence404/conduit-iot/tree/83f63df/docs/test-reports](https://github.com/Clarence404/conduit-iot/tree/83f63df/docs/test-reports)
+- Conduit IoT 2026-12-02 性能优化压测（G1、Redis 连接池与身份数 K 对照）：[https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-12-02-perf-gc-redis-pool-k.md](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-12-02-perf-gc-redis-pool-k.md)
 - EMQX 文档 · 共享订阅：[https://docs.emqx.com/zh/emqx/latest/get-started/messaging/mqtt-shared-subscription.html](https://docs.emqx.com/zh/emqx/latest/get-started/messaging/mqtt-shared-subscription.html)
 - EMQX 文档 · 系统调优：[https://docs.emqx.com/zh/emqx/latest/guides/performance/tune.html](https://docs.emqx.com/zh/emqx/latest/guides/performance/tune.html)
 - InfluxDB 3 Core 配置项（`wal-flush-interval`）：[https://docs.influxdata.com/influxdb3/core/reference/config-options/](https://docs.influxdata.com/influxdb3/core/reference/config-options/)
 - Linux 内核文档 · Scaling in the Linux Networking Stack（RSS / RPS / RFS）：[https://docs.kernel.org/networking/scaling.html](https://docs.kernel.org/networking/scaling.html)
+- Java SE 21 · Garbage Collection Tuning · Ergonomics：[https://docs.oracle.com/en/java/javase/21/gctuning/ergonomics.html](https://docs.oracle.com/en/java/javase/21/gctuning/ergonomics.html)
 
-> 下一篇：[部署与可观测](./11_deploy)
+> 下一篇：[部署与可观测](./11_deploy) —— Compose 部署包与必填配置、JVM 与会话参数、合并与拆分部署、Flyway 迁移、健康检查与会话监控、看板与回滚

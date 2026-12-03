@@ -448,7 +448,7 @@ public class TelemetryHandler {
 | 横向扩容后消息被重复处理 | 每个实例都订阅了全量 Topic | 改用 `$share/{组名}/...` 共享订阅 |
 | 断线期间消息丢失 | `cleanStart=true` 或会话过期时间太短 | `cleanStart=false`，会话过期时间覆盖最长的预期断线时长 |
 
-「每个实例唯一的 clientId + 共享订阅 + 持久会话 + 自动重连」这套模型有两条边界，[可靠上报与接入层主备](../4_practice/3_reliable_uplink) 在 EMQX 上实测过：
+「每个实例唯一的 clientId + 共享订阅 + 持久会话 + 自动重连」这套模型有两条边界，[可靠上报与接入层主备](../4_practice/3_reliable_uplink) 在 EMQX 上实测过（Conduit 后来改成多个实例同时工作、按身份池分配订阅，见 [transport 多活与连接风暴](../4_practice/3_transport_multi_active)）：
 
 - **成员离线时消息不改派**：共享订阅组里某个实例离线但会话还在时，分给它的消息排进它的会话等它回来，不会转给其他实例；实例长时间不回来（如缩容后没清会话），这部分流量就一直滞留，见 [主实例的多条连接与共享订阅](../4_practice/3_reliable_uplink#七、主实例的多条连接与共享订阅)
 - **主备不能开自动重连**：想让同一时刻只有一个实例消费、其余待命时，各实例共用同一组 clientId，下台的旧主自动连回来会把新主踢掉，两边互踢；断线后要先确认自己仍是主再重连，见 [单活多备：Redis 锁选主](../4_practice/3_reliable_uplink#六、单活多备-redis-锁选主)

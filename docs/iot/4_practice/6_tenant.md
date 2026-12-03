@@ -68,7 +68,7 @@ TenantContext.callAs(tenantId, () -> deviceMapper.selectList(null));
 long tenantId = TenantContext.require();
 ```
 
-源码：[`TenantContext`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/tenant/TenantContext.java)。
+源码：[`TenantContext`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/tenant/TenantContext.java)。
 
 ### 2、过滤：MyBatis-Plus 租户拦截器
 
@@ -126,7 +126,7 @@ alter table device
 - **子行的 `tenant_id` 必须与父行一致**：这句话不再是约定，是数据库约束
 - 后来的组织表、角色绑定表全部照这个写法，例如站点引用项目是 `(tenant_id, project_id)`，角色绑定引用站点是 `(tenant_id, project_id, site_id)`
 
-迁移前做了两件事，都记在 [租户隔离测试报告](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-22-tenant-isolation.md) 里：到真实库的 `pg_constraint` 里查出旧外键的实际名字，而不是按 PostgreSQL 的默认命名规则去猜；先跑两条脏数据查询（子行与父行租户不一致），确认是 0 行再迁移，没有发现就不做「静默清理」。
+迁移前做了两件事，都记在 [租户隔离测试报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-22-tenant-isolation.md) 里：到真实库的 `pg_constraint` 里查出旧外键的实际名字，而不是按 PostgreSQL 的默认命名规则去猜；先跑两条脏数据查询（子行与父行租户不一致），确认是 0 行再迁移，没有发现就不做「静默清理」。
 
 ---
 
@@ -136,9 +136,9 @@ alter table device
 
 三条规则：
 
-1. **跨租户 Mapper 只能放在 `tenant.system` 包**，方法上标注 `@InterceptorIgnore(tenantLine = "true")`。例如按全局 `deviceKey` 查可信设备身份的 `DeviceIdentityMapper`，一条 SQL 关联设备、产品、租户三张表，把租户 id 与租户状态一起带出来
+1. **跨租户 Mapper 只能放在 `tenant.system` 包**，方法上标注 `@InterceptorIgnore(tenantLine = "true")`。例如按全局 `deviceKey` 查可信设备身份的 `DeviceIdentityMapper`，一条 SQL 关联设备、产品、租户三张表，把租户 id 与租户状态一起带出来；流水线批量回源用的是它的批量版 `findIdentities`
 
-2. **调用必须经 `TenantContext.callAsSystem(purpose, …)`**。系统模式会清掉当前租户，于是普通 Mapper 因为缺少租户上下文立即失败，只有上面那个包里显式豁免的 Mapper 能执行；每次进入记一行 INFO，写明用途，不记查询参数
+2. **调用必须经 `TenantContext.callAsSystem(purpose, …)`**。系统模式会清掉当前租户，于是普通 Mapper 因为缺少租户上下文立即失败，只有上面那个包里显式豁免的 Mapper 能执行；每次进入记一行 INFO，写明用途，不记查询参数。唯一的例外是 V0.4-A1 加的 `callAsSystemQuietly`：只给周期性维护任务用，进入只记 DEBUG，其余检查不变，目前只有每 2 秒一轮的指令超时清扫在用，它在确有改动时自己记 INFO
 
 3. **一个事务只服务一个租户**。活跃事务已经绑定了租户之后，不许切到别的租户，也不许进系统模式，`TenantContext` 在切换前检查并抛出 `IllegalStateException`
 
@@ -222,7 +222,7 @@ V0.3-A 原本的计划是「PostgreSQL 行级安全（RLS）或等价的数据�
 - **Redis 键与 InfluxDB 标签不含组织维度**。设备换站点只改 PostgreSQL 一行，历史数据不用搬；代价是按项目聚合遥测要先查出设备列表
 - **停用项目或站点不阻断设备遥测**，只拒绝其中设备与资产的管理操作。数据面不该因为一个管理状态丢数据
 
-B1 交付时还出过一次「只交了数据库和接口，没有页面入口」的遗漏，被指出后补上了组织管理页面，[测试报告](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-26-v0.3b-b1-organization.md) 里照实记着；之后项目多了一条规矩：每个新功能必须带可操作的演示数据和入口。
+B1 交付时还出过一次「只交了数据库和接口，没有页面入口」的遗漏，被指出后补上了组织管理页面，[测试报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-26-v0.3b-b1-organization.md) 里照实记着；之后项目多了一条规矩：每个新功能必须带可操作的演示数据和入口。
 
 ---
 
@@ -240,7 +240,7 @@ public static final Set<String> ALL = Set.of("tenant.read", "tenant.manage", "me
         "telemetry.history.read", "telemetry.replay", "audit.read", "audit.export");
 ```
 
-目录里预留了设备命令、审计、重放的权限码，不代表对应的租户接口已经开放。源码：[`PermissionCatalog`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/authorization/PermissionCatalog.java)。
+`device.command` 已用于 V0.4-A1 的设备指令下发，见 [设备指令下发](./7_command)；审计、重放的权限码仍是预留，不代表对应的租户接口已经开放。源码：[`PermissionCatalog`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/authorization/PermissionCatalog.java)。
 
 ### 2、五个预置角色
 
@@ -249,7 +249,7 @@ public static final Set<String> ALL = Set.of("tenant.read", "tenant.manage", "me
 | `TENANT_OWNER` 租户所有者 | 租户 | 全部权限，管理所有者绑定 |
 | `TENANT_ADMIN` 租户管理员 | 租户 | 除 `tenant.manage`、`telemetry.replay` 外的全部；不能变更所有者 |
 | `PROJECT_ADMIN` 项目管理员 | 项目 | 管理项目内站点、资产、设备与项目成员；不能改共享产品或租户用户 |
-| `OPERATOR` 运维人员 | 项目 / 站点 | 查看范围内资源，管理设备、重置设备密钥 |
+| `OPERATOR` 运维人员 | 项目 / 站点 | 查看范围内资源，管理设备、重置设备密钥、下发设备指令 |
 | `VIEWER` 只读成员 | 租户 / 项目 / 站点 | 只读范围内资源与遥测 |
 
 预置角色的权限写死在代码里，不可编辑。
@@ -308,13 +308,15 @@ if (path.startsWith("/api/v1/devices/")) {
     if (path.endsWith("/latest"))       return "telemetry.latest.read";
     if (path.endsWith("/history"))      return "telemetry.history.read";
     if (path.endsWith("/reset-secret")) return "device.secret.rotate";
+    // 设备指令：下发需要 device.command，查询指令记录与设备详情同为 device.read
+    if (path.endsWith("/commands") || path.contains("/commands/")) return read ? "device.read" : "device.command";
     // ……
 }
 ```
 
 - **没登记的业务入口返回一个不可授予的哨兵码**，也就是默认拒绝。新加一个接口忘了登记，结果是谁都访问不了，而不是谁都能访问
 - 测试 `AuthorizationIT#everyExistingBusinessRouteHasRegisteredPermission` 遍历当前所有业务路由，确认每一条都有登记
-- **资源越权返回 404，集合与动作越权返回 403**。直接访问一台无权设备的详情、最新值、历史或重置密钥都是 404：不向调用方透露「这个资源存在，只是你没权限」
+- **资源越权返回 404，集合与动作越权返回 403**。直接访问一台无权设备的详情、最新值、历史、重置密钥或下发指令都是 404：不向调用方透露「这个资源存在，只是你没权限」
 
 ### 2、数据范围：写进 SQL，而不是查出来再过滤
 
@@ -335,7 +337,7 @@ device.site_id in (
 - **总数与列表一致**：因为条件在 SQL 里，分页的 `total` 不会把无权的设备算进去。「查出来再过滤」做不到这一点，页大小和总数都会露出别人有多少数据
 - 设备与资产的写操作还会追加「所在站点与项目必须是启用状态」，这就是停用站点后设备只读的实现
 
-源码：[`AuthorizedScope`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/authorization/AuthorizedScope.java)、[`ScopeDataPermissionHandler`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/authorization/ScopeDataPermissionHandler.java)。
+源码：[`AuthorizedScope`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/authorization/AuthorizedScope.java)、[`ScopeDataPermissionHandler`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/authorization/ScopeDataPermissionHandler.java)。
 
 ### 3、每次请求回源
 
@@ -427,7 +429,7 @@ B3 的做法是 JWT 不变，旁边加服务端状态（Flyway V9）：一张 `u
 | 非法的批量替换 | 整体失败，原绑定保留 |
 | 平台代入令牌访问平台接口 | 拒绝 |
 
-**可复现的演示**。[`deploy/demo/authorization-demo.py`](https://github.com/Clarence404/conduit-iot/blob/811e441/deploy/demo/authorization-demo.py) 通过正式 API 建出 A / B / C 三个项目和两个演示账号，带 `--verify` 时在 `enforce` 模式下实测「A 可写、B 写入 404、C 不可见、用户管理 403」。脚本幂等：重跑不覆盖已有账号的密码、状态和人工授权；口令只从环境变量读，不进仓库。
+**可复现的演示**。[`deploy/demo/authorization-demo.py`](https://github.com/Clarence404/conduit-iot/blob/83f63df/deploy/demo/authorization-demo.py) 通过正式 API 建出 A / B / C 三个项目和两个演示账号，带 `--verify` 时在 `enforce` 模式下实测「A 可写、B 写入 404、C 不可见、用户管理 403」。脚本幂等：重跑不覆盖已有账号的密码、状态和人工授权；口令只从环境变量读，不进仓库。
 
 有一处测试上的教训值得记：B3 上线后首轮回归有 6 条旧测试失败。旧测试在撤权后继续拿着同一个 access 令牌，期待资源级的 404；新规则是先拒绝这个旧令牌、返回 401。处理方式是保留「立即失效」的规则，把测试改成先断言旧令牌 401、再重新登录检查范围，没有放宽失效断言。
 
@@ -437,23 +439,23 @@ B3 的做法是 JWT 不变，旁边加服务端状态（Flyway V9）：一张 `u
 
 | 结论 | 测试 / 报告 | 类型 |
 |------|------------|------|
-| 没绑定租户时查询失败；系统模式清除并恢复绑定；事务中不能切租户或进系统模式 | [`TenantContextTest#systemModeClearsAndRestoresNestedBindings`、`#activeTransactionCannotSwitchTenantOrEnterSystemMode`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/tenant/TenantContextTest.java) | 单元 |
-| 拦截器豁免只存在于系统包 | [`InterceptorIgnoreArchitectureTest#interceptorIgnoreOnlyExistsInSystemPackage`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/tenant/InterceptorIgnoreArchitectureTest.java) | 架构 |
-| 加锁语句的租户条件在 `FOR UPDATE` 之前 | [`ProductLockTenantSqlIT`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/tenant/ProductLockTenantSqlIT.java) | 集成 |
-| 数据库拒绝跨租户的设备与属性关联 | [`TenantScopedForeignKeyIT#rejectsCrossTenantDeviceAndPropertyButAcceptsSameTenantRows`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/tenant/TenantScopedForeignKeyIT.java) | 集成 |
-| 另一个租户的产品、设备、用户资源全部不可见 | [`CrossTenantApiIT#foreignProductDeviceAndUserResourcesAreHidden`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/tenant/CrossTenantApiIT.java) | 接口 |
-| 代入只写目标租户并留痕；代入令牌不能用平台接口；被拒的写请求记日志但不含请求体 | [`ImpersonationIT#entersWritesOnlyTheTargetTenantAndLogsWrites`、`#impersonationTokensCannotUseThePlatformApi`、`#rejectedImpersonatedWritesAreLoggedWithoutBodyOrQuery`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/platform/ImpersonationIT.java) | 接口 |
-| 停用租户阻止登录并清设备身份缓存；默认租户不能停用或删除 | [`PlatformTenantApiIT#disablingBlocksLoginAndEnablingRestoresIt`、`#disablingEvictsTheDeviceIdentityCache`、`#theDefaultTenantCannotBeDisabledEnabledOrDeleted`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/platform/PlatformTenantApiIT.java) | 接口 |
-| 每个租户恰有一个默认项目与站点；跨租户、跨站点关联被拒 | [`OrganizationModelIT#everyMigratedTenantHasOneDefaultProjectAndSite`、`#rejectsCrossTenantAndCrossSiteRelationships`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/organization/OrganizationModelIT.java) | 集成 |
-| 范围过滤覆盖列表、计数与设备的全部入口 | [`AuthorizationIT#scopeFiltersListsCountsAndAllDeviceEntrypoints`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/authorization/AuthorizationIT.java) | 接口 |
-| 撤权立即生效且不回落旧角色；不能撤最后一个所有者 | [`AuthorizationIT#revokeIsImmediateAndNoLegacyViewerFallback`、`#cannotMoveIntoUnauthorizedSiteOrRevokeLastOwner`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/authorization/AuthorizationIT.java) | 接口 |
-| 自定义角色可绑定、停用，解绑后才能删；项目管理员只能委派本项目 | [`AuthorizationIT#customRoleCanBeBoundDisabledAndDeletedOnlyAfterUnbind`、`#projectAdminDelegatesOnlyOwnProjectWithoutTenantEscalation`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/authorization/AuthorizationIT.java) | 接口 |
-| 每条业务路由都登记了权限；未知路由失败关闭；`shadow` 的拒绝不改变旧结果 | [`AuthorizationIT#everyExistingBusinessRouteHasRegisteredPermission`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/authorization/AuthorizationIT.java)、[`PermissionGateFilterTest`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/authorization/PermissionGateFilterTest.java) | 接口 + 单元 |
-| `read-only` 下管理员可读不可写，返回的权限里没有写操作 | [`AuthorizationReadOnlyIT`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/authorization/AuthorizationReadOnlyIT.java) | 接口 |
-| 撤销一个会话只让它的令牌失效；登出与授权版本变化立即失效 | [`SessionIT#revokingOneSessionInvalidatesItsAccessTokenButLeavesAnotherSessionActive`、`#logoutAndAuthorizationVersionInvalidateAccessImmediately`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/auth/SessionIT.java) | 接口 |
-| 邀请只能接受一次；撤销或过期后不能接受 | [`InvitationIT#invitationIsDeliveredAndCanBeAcceptedOnce`、`#revokedAndExpiredInvitationsCannotBeAccepted`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/auth/InvitationIT.java) | 接口 |
+| 没绑定租户时查询失败；系统模式清除并恢复绑定；事务中不能切租户或进系统模式；安静系统模式只降日志级别、检查不变 | [`TenantContextTest#systemModeClearsAndRestoresNestedBindings`、`#activeTransactionCannotSwitchTenantOrEnterSystemMode`、`#quietSystemModeKeepsTheSameGuards`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/tenant/TenantContextTest.java) | 单元 |
+| 拦截器豁免只存在于系统包 | [`InterceptorIgnoreArchitectureTest#interceptorIgnoreOnlyExistsInSystemPackage`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/tenant/InterceptorIgnoreArchitectureTest.java) | 架构 |
+| 加锁语句的租户条件在 `FOR UPDATE` 之前 | [`ProductLockTenantSqlIT`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/tenant/ProductLockTenantSqlIT.java) | 集成 |
+| 数据库拒绝跨租户的设备与属性关联 | [`TenantScopedForeignKeyIT#rejectsCrossTenantDeviceAndPropertyButAcceptsSameTenantRows`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/tenant/TenantScopedForeignKeyIT.java) | 集成 |
+| 另一个租户的产品、设备、用户资源全部不可见 | [`CrossTenantApiIT#foreignProductDeviceAndUserResourcesAreHidden`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/tenant/CrossTenantApiIT.java) | 接口 |
+| 代入只写目标租户并留痕；代入令牌不能用平台接口；被拒的写请求记日志但不含请求体 | [`ImpersonationIT#entersWritesOnlyTheTargetTenantAndLogsWrites`、`#impersonationTokensCannotUseThePlatformApi`、`#rejectedImpersonatedWritesAreLoggedWithoutBodyOrQuery`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/platform/ImpersonationIT.java) | 接口 |
+| 停用租户阻止登录并清设备身份缓存；默认租户不能停用或删除 | [`PlatformTenantApiIT#disablingBlocksLoginAndEnablingRestoresIt`、`#disablingEvictsTheDeviceIdentityCache`、`#theDefaultTenantCannotBeDisabledEnabledOrDeleted`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/platform/PlatformTenantApiIT.java) | 接口 |
+| 每个租户恰有一个默认项目与站点；跨租户、跨站点关联被拒 | [`OrganizationModelIT#everyMigratedTenantHasOneDefaultProjectAndSite`、`#rejectsCrossTenantAndCrossSiteRelationships`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/organization/OrganizationModelIT.java) | 集成 |
+| 范围过滤覆盖列表、计数与设备的全部入口 | [`AuthorizationIT#scopeFiltersListsCountsAndAllDeviceEntrypoints`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/authorization/AuthorizationIT.java) | 接口 |
+| 撤权立即生效且不回落旧角色；不能撤最后一个所有者 | [`AuthorizationIT#revokeIsImmediateAndNoLegacyViewerFallback`、`#cannotMoveIntoUnauthorizedSiteOrRevokeLastOwner`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/authorization/AuthorizationIT.java) | 接口 |
+| 自定义角色可绑定、停用，解绑后才能删；项目管理员只能委派本项目 | [`AuthorizationIT#customRoleCanBeBoundDisabledAndDeletedOnlyAfterUnbind`、`#projectAdminDelegatesOnlyOwnProjectWithoutTenantEscalation`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/authorization/AuthorizationIT.java) | 接口 |
+| 每条业务路由都登记了权限；未知路由失败关闭；`shadow` 的拒绝不改变旧结果 | [`AuthorizationIT#everyExistingBusinessRouteHasRegisteredPermission`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/authorization/AuthorizationIT.java)、[`PermissionGateFilterTest`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/authorization/PermissionGateFilterTest.java) | 接口 + 单元 |
+| `read-only` 下管理员可读不可写，返回的权限里没有写操作 | [`AuthorizationReadOnlyIT`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/authorization/AuthorizationReadOnlyIT.java) | 接口 |
+| 撤销一个会话只让它的令牌失效；登出与授权版本变化立即失效 | [`SessionIT#revokingOneSessionInvalidatesItsAccessTokenButLeavesAnotherSessionActive`、`#logoutAndAuthorizationVersionInvalidateAccessImmediately`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/auth/SessionIT.java) | 接口 |
+| 邀请只能接受一次；撤销或过期后不能接受 | [`InvitationIT#invitationIsDeliveredAndCanBeAcceptedOnce`、`#revokedAndExpiredInvitationsCannotBeAccepted`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/auth/InvitationIT.java) | 接口 |
 
-各阶段的完整回归与演示环境验收见测试报告：[租户隔离](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-22-tenant-isolation.md)、[组织骨架](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-26-v0.3b-b1-organization.md)、[授权内核](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-26-authorization-kernel.md)、[自定义角色与项目成员](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-26-custom-roles-project-members.md)、[身份治理](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-27-identity-governance.md)。
+各阶段的完整回归与演示环境验收见测试报告：[租户隔离](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-22-tenant-isolation.md)、[组织骨架](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-26-v0.3b-b1-organization.md)、[授权内核](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-26-authorization-kernel.md)、[自定义角色与项目成员](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-26-custom-roles-project-members.md)、[身份治理](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-27-identity-governance.md)。
 
 ---
 
@@ -469,16 +471,16 @@ B3 的做法是 JWT 不变，旁边加服务端状态（Flyway V9）：一张 `u
 - **权限每请求回源 PostgreSQL**，没有做过管理接口高并发下的压测
 - **安全测试通过不等于证明了所有攻击路径都不通**。测试覆盖的是已经想到的路径
 
-**路线图里还没做的**（[roadmap](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/roadmap-saas.md) 的 V0.3 子项目）：
+**路线图里还没做的**（[roadmap](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/roadmap-saas.md) 的 V0.3 子项目）。2026-11-25 V0.3 收尾：A、B1～B3 完成，C 不实施，B4、D、E、F 暂缓到收费 SaaS 恢复或出现真实生产部署时再做，主线转入 V0.4-A 设备控制：
 
 | 子项目 | 内容 | 状态 |
 |--------|------|------|
-| B4 持久化审计 | 全量审计日志、操作人与代入人追踪、导出与保留策略 | 未做 |
-| C 租户生命周期控制面 | 创建、分配、暂停、恢复、注销的幂等可审计状态机；保留区域 / 集群 / 存储路由字段；生产与演示两种启动模式 | 未做 |
-| D 计量与配额 | 先定计量事件、单位、去重键、时间窗口，再做设备数、用户数、消息速率、存储保留期、API 频率配额 | 未做 |
-| E 资源治理 | 租户级调度隔离、公平调度、积压上限、查询预算；设备重连限速 | 未做 |
+| B4 持久化审计 | 全量审计日志、操作人与代入人追踪、导出与保留策略 | 暂缓 |
+| C 租户生命周期控制面 | 创建、分配、暂停、恢复、注销的幂等可审计状态机；保留区域 / 集群 / 存储路由字段；生产与演示两种启动模式 | 决定不实施：租户维持启用 / 停用与删除空租户，演示数据暂不剥离 |
+| D 计量与配额 | 先定计量事件、单位、去重键、时间窗口，再做设备数、用户数、消息速率、存储保留期、API 频率配额 | 暂缓 |
+| E 资源治理 | 租户级调度隔离、公平调度、积压上限、查询预算；设备重连限速 | 暂缓 |
 | 行级安全 | 数据库强制隔离 | 决定不做，触发条件是出现真实的跨租户泄露 |
-| 商业化（V0.9） | 自助注册、套餐、账单、对账 | 未做，依赖 C 与 D |
+| 商业化（V0.9） | 自助注册、套餐、账单、对账 | 收费 SaaS 暂缓，不排期；届时先补 C 没做的租户开通 / 注销状态机 |
 
 现在的「租户」能挡住**看**，挡不住**抢**：一个租户的设备疯狂上报，会占掉所有租户共用的总线、流水线和时序库。访问隔离做了，资源隔离还没开始，这是离生产级 SaaS 最大的一段距离。设备影子、OTA、规则引擎这些后续功能落地时，同样要先回答「租户归属、权限码、配额、审计」四个问题。
 
@@ -494,15 +496,15 @@ B3 的做法是 JWT 不变，旁边加服务端状态（Flyway V9）：一张 `u
 - 租户内用项目、站点做授权范围：权限目录 + 五个预置角色 + 自定义角色 + 租户 / 项目 / 站点三级绑定，多条绑定取并集；范围写进 SQL，资源越权返回 404，未登记的入口默认拒绝
 - 授权每请求回源 PostgreSQL，没有缓存；发布用 `shadow → enforce`，故障保护是 `read-only`，旧账号靠 `authz_managed` 标志显式接管
 - JWT 之外加服务端会话与授权版本，禁用、改权、登出在下一个请求生效；邀请只存令牌哈希，48 小时一次性，邮件发不出去就回滚
-- 配额、计量计费、租户生命周期、持久化审计都还没做：访问隔离有了，资源隔离还没有
+- 配额、计量计费、租户生命周期、持久化审计都没做（V0.3 收尾时生命周期决定不实施，其余暂缓）：访问隔离有了，资源隔离还没有
 
 ## 参考资料
 
-- Conduit IoT 授权说明：[https://github.com/Clarence404/conduit-iot/blob/811e441/docs/authorization.md](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/authorization.md)
-- Conduit IoT 身份治理说明：[https://github.com/Clarence404/conduit-iot/blob/811e441/docs/identity-governance.md](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/identity-governance.md)
-- 设计文档：[租户与用户（V0.2-C）](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/superpowers/specs/2026-10-16-conduit-v0.2c-tenants-users-design.md)、[租户隔离加固](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/superpowers/specs/2026-10-22-conduit-tenant-isolation-design.md)、[组织模型与 RBAC](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/superpowers/specs/2026-10-26-conduit-v0.3b-organization-rbac-design.md)
+- Conduit IoT 授权说明：[https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/authorization.md](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/authorization.md)
+- Conduit IoT 身份治理说明：[https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/identity-governance.md](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/identity-governance.md)
+- 设计文档：[租户与用户（V0.2-C）](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/superpowers/specs/2026-10-16-conduit-v0.2c-tenants-users-design.md)、[租户隔离加固](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/superpowers/specs/2026-10-22-conduit-tenant-isolation-design.md)、[组织模型与 RBAC](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/superpowers/specs/2026-10-26-conduit-v0.3b-organization-rbac-design.md)
 - MyBatis-Plus · 多租户插件：[https://baomidou.com/plugins/tenant/](https://baomidou.com/plugins/tenant/)
 - PostgreSQL · Row Security Policies：[https://www.postgresql.org/docs/current/ddl-rowsecurity.html](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)
 - ThingsBoard · Tenant Profiles（租户限额与队列策略的参照）：[https://thingsboard.io/docs/user-guide/tenant-profiles/](https://thingsboard.io/docs/user-guide/tenant-profiles/)
 
-> 下一篇：[压测与瓶颈排查](./10_capacity)
+> 下一篇：[设备指令下发](./7_command) —— 物模型服务与参数校验、在线下发、下行流经 transport、按 id 去重、指令状态机与超时清扫、宕机认领重发

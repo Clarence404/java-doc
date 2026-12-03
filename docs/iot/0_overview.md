@@ -53,14 +53,16 @@
 18. [平台实战概览](./4_practice/0_intro)：Conduit 的定位与版本进度、一条上报的全过程、接入与业务为什么分两个进程
 19. [设备接入与鉴权](./4_practice/1_access)：topic 设计、一机一密、EMQX HTTP 鉴权回调、ACL 与在线状态
 20. [物模型与解码](./4_practice/2_thing_model)：通用物模型的属性子集、逐测点校验、可插拔解码器、缺测与零值约定
-21. [可靠上报与接入层主备](./4_practice/3_reliable_uplink)：业务回执与设备重发、写入总线后才确认、Redis 锁选主、共享订阅
-22. [数据流水线](./4_practice/4_pipeline)：Redis Streams 消费与认领、退避重试与死信、批处理
-23. [时序存储与历史查询](./4_practice/5_telemetry)：InfluxDB 3 宽表建模、最新值、自动聚合、遥测重放
-24. [多租户与授权](./4_practice/6_tenant)：租户强制过滤、组合外键、组织模型、范围授权、会话吊销
-25. [压测与瓶颈排查](./4_practice/10_capacity)：计数守恒判据、阶梯压测、逐跳定位瓶颈与几次被推翻的结论
-26. [部署与可观测](./4_practice/11_deploy)：Compose 部署包、Flyway 迁移与演示数据、健康检查、指标看板
+21. [可靠上报与接入层主备](./4_practice/3_reliable_uplink)：业务回执与设备重发、写入总线后才确认、EMQX 会话选择
+22. [transport 多活与连接风暴](./4_practice/3_transport_multi_active)：断网补传冲垮订阅连接、内部监听器、身份池多活与精确配额、K 取 16 的依据
+23. [数据流水线](./4_practice/4_pipeline)：Redis Streams 消费与认领、退避重试与死信、批处理
+24. [时序存储与历史查询](./4_practice/5_telemetry)：InfluxDB 3 宽表建模、最新值、自动聚合、遥测重放
+25. [多租户与授权](./4_practice/6_tenant)：租户强制过滤、组合外键、组织模型、范围授权、会话吊销
+26. [设备指令下发](./4_practice/7_command)：物模型服务与参数校验、下行流经 transport、按 id 去重、指令状态机与超时清扫
+27. [压测与瓶颈排查](./4_practice/10_capacity)：计数守恒判据、阶梯压测、逐跳定位瓶颈与几次被推翻的结论
+28. [部署与可观测](./4_practice/11_deploy)：Compose 部署包、Flyway 迁移与演示数据、健康检查、指标看板
 
-平台实战的 7–9 号预留给设备影子、OTA 升级、规则引擎在 Conduit 里的实现篇：这三项 Conduit 还没有实现，目前只有平台能力一组里 [设备影子](./3_platform/3_device_shadow)、[OTA 升级](./3_platform/5_ota)、[规则引擎与告警](./3_platform/6_rule_engine) 三篇的通用设计。
+平台实战还会补上设备影子、OTA 升级、规则引擎在 Conduit 里的实现篇：这三项 Conduit 还没有实现，目前只有平台能力一组里 [设备影子](./3_platform/3_device_shadow)、[OTA 升级](./3_platform/5_ota)、[规则引擎与告警](./3_platform/6_rule_engine) 三篇的通用设计。
 
 复习时用 [高频面试题](./99_interview) 自测，答案在 [IoT 面试题解答](/interview/33_iot)。
 
@@ -81,7 +83,7 @@
 - [Kubernetes](/cloud-native/6_kubernetes)：KubeEdge 所依赖的云端集群
 - [AI 总览](/ai/0_overview)：边缘推理所用模型的来源与接入方式
 - [幂等设计](/architecture/3_idempotence)：指令重复投递只执行一次、规则动作去重的通用做法
-- [分布式锁](/distributed/4_lock)：平台实战里接入层用 Redis 锁做单活多备的原理
+- [分布式锁](/distributed/4_lock)：平台实战里接入层早期用 Redis 锁做单活多备的原理（现已改为按 Redis 租约分配身份的多活）
 - [Redis 典型应用场景](/cache/4_redis_scenario)：平台实战用作消息总线的 Redis Streams 消费组、确认与认领
 - [权限系统架构设计](/architecture/6_access_control)：多租户平台里角色、权限与数据范围的通用设计
 - [性能分析方法论](/high-perf/2_methodology)：平台实战压测篇所用的定位思路

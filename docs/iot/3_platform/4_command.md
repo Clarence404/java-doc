@@ -438,7 +438,7 @@ public class CommandSweeper {
 - 本模块 Topic 固定为 `devices/{deviceId}/cmd` 与 `devices/{deviceId}/response`，请求 ID 放载荷，MQTT 5 下同时带 Response Topic 与 Correlation Data，ACL 简单且兼容 3.1.1
 - 命令状态 `CREATED → SENT → DELIVERED → SUCCEEDED / FAILED / REJECTED`，平台扫描出 `TIMED_OUT` 与 `EXPIRED`，迟到的应答仍然记账；状态用条件更新推进
 - 设备按命令 ID 去重，平台离线不发、上线补发、带过期时间；多实例下收到应答的实例广播结果；批量下发走任务编排
-- 本篇讲的是通用设计；配套仓库 Conduit IoT 尚未实现指令下发（在它的路线图里），目前见 [平台实战概览](../4_practice/0_intro)
+- 本篇讲的是通用设计；配套仓库 Conduit IoT 在 V0.4-A1 实现了对在线设备的单设备指令（离线下发与批量任务还没做），见 [设备指令下发](../4_practice/7_command)
 
 ## 参考资料
 

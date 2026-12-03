@@ -62,7 +62,7 @@ property,tenant_id=1,product_key=pk8f3a,device_key=dk01 Ua=220.1,Ia=5.2,st=1i,al
 - **`tenant_id` 来自平台，不来自设备**：流水线用设备身份缓存里的租户，设备报文里写什么都影响不了它
 - **测点是列而不是行**：一次上报的十几个测点在同一行，查「某设备某几个测点的曲线」时只读这几列
 
-字段类型跟着物模型走，见 [`LineProtocol#fieldValue`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/telemetry/LineProtocol.java)：
+字段类型跟着物模型走，见 [`LineProtocol#fieldValue`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/telemetry/LineProtocol.java)：
 
 | 物模型类型 | Java 值 | 行协议 | InfluxDB 列类型 |
 |-----------|--------|--------|----------------|
@@ -81,7 +81,7 @@ property,tenant_id=1,product_key=pk8f3a,device_key=dk01 Ua=220.1,Ia=5.2,st=1i,al
 
 ### 2、保留期只能在建库时定
 
-InfluxDB 3 写入一个不存在的库会自动建库，但不带保留期，之后也设不上。所以 [`InfluxDatabaseInitializer`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/telemetry/InfluxDatabaseInitializer.java) 在启动时先建库（`conduit.influx.retention`，默认 30 天），库已存在就不动。
+InfluxDB 3 写入一个不存在的库会自动建库，但不带保留期，之后也设不上。所以 [`InfluxDatabaseInitializer`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/telemetry/InfluxDatabaseInitializer.java) 在启动时先建库（`conduit.influx.retention`，默认 30 天），库已存在就不动。
 
 这里选的扩展点是 `SmartInitializingSingleton` 而不是 `ApplicationRunner`：前者在所有单例创建完、`SmartLifecycle`（也就是流水线的消费线程）启动之前执行；后者晚于消费线程，会和第一批写入抢跑。建库失败则应用启动失败，交给容器的重启策略。
 
@@ -141,7 +141,7 @@ conduit:latest:dk01
 
 每个测点各带各的时间戳，`__last` 是这台设备见过的最大时间戳，设备列表的「最后上报」读的是它。测点名不能以 `__` 开头，就是为这个保留字段让路。
 
-写入用一段 Lua 脚本（[`latest-update.lua`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/resources/redis/latest-update.lua)），核心是**逐测点比较时间戳**：
+写入用一段 Lua 脚本（[`latest-update.lua`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/resources/redis/latest-update.lua)），核心是**逐测点比较时间戳**：
 
 ```lua
 local ts = tonumber(ARGV[1])
@@ -167,6 +167,7 @@ redis.call('HSET', KEYS[1], '__last', ARGV[1])
 - **快路径为什么等价**：每个测点存的 `ts` 一定不大于 `__last`，所以 `ts >= __last` 时不可能有哪个测点比本条更新，逐个比较纯属多余。顺序到达是绝对主流，这条路径把每测点一次读、一次解析、一次写降成了一次写
 - **用 `>=` 而不是 `>`**：同一时间戳的重复写入会覆盖为相同的值，幂等
 - **参数很多时逐个写**：`unpack` 受 Lua 栈大小限制，测点极多的设备会报错，所以实际脚本在参数超过 200 个时改为循环 `HSET`（上面是精简后的示意）
+- **脚本以文本加载**：`LatestValueStore` 启动时读一次脚本文本再构造 `RedisScript`，SHA1 只算一次；原先的资源型脚本源每次取 SHA1 都要回 jar 检查资源，高负载下是一处 CPU 热点，见 [数据流水线](./4_pipeline)
 
 读取接口 `GET /api/v1/devices/{deviceKey}/latest` 把 hash 和物模型（经缓存）合并，补上名称、单位、小数位和枚举标签；物模型里没定义的测点照样返回，只是这几项为 null。
 
@@ -196,7 +197,7 @@ GET /api/v1/devices/{deviceKey}/history?properties=Ua,Ia,st&from=<毫秒>&to=<�
 
 ### 1、先数点数
 
-[`HistoryService#query`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/telemetry/HistoryService.java) 的第一条 SQL 是计数，一次查出每个测点在范围内的非空点数：
+[`HistoryService#query`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/telemetry/HistoryService.java) 的第一条 SQL 是计数，一次查出每个测点在范围内的非空点数：
 
 ```sql
 SELECT COUNT("Ua") AS "n_0", COUNT("Ia") AS "n_1", COUNT("st") AS "n_2"
@@ -269,7 +270,7 @@ GROUP BY 1 ORDER BY 1
 SQL 里唯一来自请求的可变部分是列名，值都走 `$参数`。列名过三道关：
 
 1. 匹配标识符正则，且不是保留列名
-2. 存在于 [`InfluxSchema`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/telemetry/InfluxSchema.java) 缓存里：它查 `information_schema.columns` 得到 `property` 表的全部列与类型，缓存 60 秒；请求里出现缓存中没有的列时强制刷新一次（可能刚被首次写入），刷新后仍没有就当作从未上报
+2. 存在于 [`InfluxSchema`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/telemetry/InfluxSchema.java) 缓存里：它查 `information_schema.columns` 得到 `property` 表的全部列与类型，缓存 60 秒；请求里出现缓存中没有的列时强制刷新一次（可能刚被首次写入），刷新后仍没有就当作从未上报
 3. 拼进 SQL 时统一加双引号
 
 第二道关还有一个作用：InfluxDB 对不存在的列返回 500，不查一下就没法区分「这个测点还没数据」和「查询出错」。结果列的别名用位置编号（`n_0`、`avg_1`），和测点名无关。
@@ -290,7 +291,7 @@ SQL 里唯一来自请求的可变部分是列名，值都走 `$参数`。列名
 
 ## 六、缺测与零值
 
-这是全项目的一条强制约定，适用于上报、解码、存储、聚合、接口、曲线：缺测是「这个时刻没有上报」，展示为无数据；数值 `0`、布尔 `false`、枚举值 `0` 是有效值，正常显示并参与计算；无效数据拒绝并留记录，不改写成 0；查询失败明确报错，不伪装成无数据或全零。五种情况的对照表与禁止的写法（`value ?? 0`、`COALESCE(value, 0)` 之类）见 [物模型与解码](./2_thing_model)，原文是仓库的 [遥测值语义](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/telemetry-value-semantics.md)。本节讲它在存储与查询这一段怎么落地。
+这是全项目的一条强制约定，适用于上报、解码、存储、聚合、接口、曲线：缺测是「这个时刻没有上报」，展示为无数据；数值 `0`、布尔 `false`、枚举值 `0` 是有效值，正常显示并参与计算；无效数据拒绝并留记录，不改写成 0；查询失败明确报错，不伪装成无数据或全零。五种情况的对照表与禁止的写法（`value ?? 0`、`COALESCE(value, 0)` 之类）见 [物模型与解码](./2_thing_model)，原文是仓库的 [遥测值语义](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/telemetry-value-semantics.md)。本节讲它在存储与查询这一段怎么落地。
 
 ### 1、聚合：空桶返回 null
 
@@ -337,7 +338,7 @@ for (long ts = first; ts < scope.to(); ts += width) {
 - **按设备过滤不减少文件数**：Core 版不做文件合并，时间范围内的文件全部要打开，tag 过滤只影响读出多少行。用和历史接口完全相同的条件实测：1 天 0.13 秒返回，3 天、7 天、30 天全部在规划阶段就被拒绝
 - **文件粒度调不大**：最初的判断是把 `--gen1-duration` 调到 1 小时，文件数能降到每天 24 个，并且已经写进了编排文件和文档。部署时 InfluxDB 直接起不来，报错说这个参数只接受 1 分钟、5 分钟、10 分钟，默认的 10 分钟已经是最大。帮助信息里只写了默认值，没列取值范围
 
-于是唯一的杠杆是放大文件上限：30 天需要 4320 个文件，取 `INFLUXDB3_QUERY_FILE_LIMIT=5000`。同时给 InfluxDB 容器加了内存上限（默认 2g），因为打开的文件越多内存越高，一次失控的查询不该拖垮同机的其他服务。
+于是唯一的杠杆是放大文件上限：30 天需要 4320 个文件，取 `INFLUXDB3_QUERY_FILE_LIMIT=5000`。同时给 InfluxDB 容器加了内存上限（当时默认 2g），因为打开的文件越多内存越高，一次失控的查询不该拖垮同机的其他服务。2026-12-02 起独立与拆分部署包的默认上限改为 4g（开发环境包仍是 2g）：InfluxDB 的写缓冲超过内存上限一半时会强制快照，期间写入超时，2g 时 2.5 万台断网补传积压 60～90 万条并丢数，4g 下没有再出现强制快照。
 
 | 范围 | 计数查询 | 聚合查询（1 小时桶） | 进程内存 |
 |------|---------|---------------------|---------|
@@ -427,21 +428,21 @@ for (long ts = first; ts < scope.to(); ts += width) {
 
 | 结论 | 证据 | 类型 |
 |------|------|------|
-| 各种字段类型的行协议格式、名称转义、非法值拒绝 | [`LineProtocolTest`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/telemetry/LineProtocolTest.java) | 单元 |
-| 同一时间戳重复写入是幂等的；类型冲突只拒绝冲突的那个点；各 Java 类型落成对应的列类型 | [`TelemetryWriterIT`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/telemetry/TelemetryWriterIT.java) | 集成 |
-| 超限批次按字节切块；跨块的拒绝行号映射正确；413 不可恢复 | [`TelemetryWriterTest`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/telemetry/TelemetryWriterTest.java) | 单元 |
-| 最新值按测点比较：新值覆盖、旧值忽略、同时间戳幂等、`__last` 取最大 | [`LatestValueStoreIT`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/telemetry/LatestValueStoreIT.java) | 集成 |
+| 各种字段类型的行协议格式、名称转义、非法值拒绝 | [`LineProtocolTest`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/telemetry/LineProtocolTest.java) | 单元 |
+| 同一时间戳重复写入是幂等的；类型冲突只拒绝冲突的那个点；各 Java 类型落成对应的列类型 | [`TelemetryWriterIT`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/telemetry/TelemetryWriterIT.java) | 集成 |
+| 超限批次按字节切块；跨块的拒绝行号映射正确；413 不可恢复 | [`TelemetryWriterTest`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/telemetry/TelemetryWriterTest.java) | 单元 |
+| 最新值按测点比较：新值覆盖、旧值忽略、同时间戳幂等、`__last` 取最大 | [`LatestValueStoreIT`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/telemetry/LatestValueStoreIT.java) | 集成 |
 | 保留名与 null 被拒绝，且 hash 不变 | 同上，`#reservedFieldNameIsRejectedAndHashUnchanged`、`#nullValueIsRejected` | 集成 |
-| 桶档位与各跨度选出的桶 | [`BucketPolicyTest`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/telemetry/BucketPolicyTest.java) | 单元 |
-| 三种 SQL 的文本与参数、非法标识符被拒 | [`HistoryQueryBuilderTest`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/telemetry/HistoryQueryBuilderTest.java) | 单元 |
-| 参数校验：测点个数、时间范围、保留列名 | [`HistoryRequestTest`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/telemetry/HistoryRequestTest.java) | 单元 |
-| 点数都不超过上限走原始，任一超过走聚合；不存在的列不计数也不查询 | [`HistoryServiceTest`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/telemetry/HistoryServiceTest.java) | 单元 |
+| 桶档位与各跨度选出的桶 | [`BucketPolicyTest`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/telemetry/BucketPolicyTest.java) | 单元 |
+| 三种 SQL 的文本与参数、非法标识符被拒 | [`HistoryQueryBuilderTest`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/telemetry/HistoryQueryBuilderTest.java) | 单元 |
+| 参数校验：测点个数、时间范围、保留列名 | [`HistoryRequestTest`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/telemetry/HistoryRequestTest.java) | 单元 |
+| 点数都不超过上限走原始，任一超过走聚合；不存在的列不计数也不查询 | [`HistoryServiceTest`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/telemetry/HistoryServiceTest.java) | 单元 |
 | 扫描上限 → 400 加稳定的错误码；不可达与 5xx → 503；其他 → 500 且不带 SQL | 同上，`#fileScanLimitIs400WithStableCode`、`#unreachableInfluxIs503`、`#otherInfluxErrorsAre500WithoutSql` | 单元 |
-| 真实 InfluxDB 上：原始模式的值、聚合的均值与范围、状态取桶内最后值、无物模型按列类型、其他租户 404 | [`HistoryApiIT`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/telemetry/HistoryApiIT.java) | 集成 |
-| 聚合空桶为 null、0 与 false 保留；演示环境 24 小时查询 289 个桶中 285 个非空、4 个 null、相邻桶间距等于桶宽 | [缺测与零值修复报告](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-26-history-null-zero.md) | 集成与环境验收 |
-| 扫描上限的根因、参数实测、错误分类与前端失败状态 | [历史查询文件扫描上限报告](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-27-history-scan-limit.md) | 环境实测 |
-| 在线设备最后上报距查询约 0.8～1.6 秒 | [遥测新鲜度故障与恢复记录](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-26-telemetry-freshness.md) | 环境实测 |
-| 8 个测点、30 天范围（库中实际约 0.3 天数据）三次耗时 0.119 / 0.097 / 0.066 秒 | [V0.2-B 设计](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/superpowers/specs/2026-10-15-conduit-v0.2b-history-design.md) 第 10 节验收记录 | 环境实测 |
+| 真实 InfluxDB 上：原始模式的值、聚合的均值与范围、状态取桶内最后值、无物模型按列类型、其他租户 404 | [`HistoryApiIT`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/telemetry/HistoryApiIT.java) | 集成 |
+| 聚合空桶为 null、0 与 false 保留；演示环境 24 小时查询 289 个桶中 285 个非空、4 个 null、相邻桶间距等于桶宽 | [缺测与零值修复报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-26-history-null-zero.md) | 集成与环境验收 |
+| 扫描上限的根因、参数实测、错误分类与前端失败状态 | [历史查询文件扫描上限报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-27-history-scan-limit.md) | 环境实测 |
+| 在线设备最后上报距查询约 0.8～1.6 秒 | [遥测新鲜度故障与恢复记录](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-26-telemetry-freshness.md) | 环境实测 |
+| 8 个测点、30 天范围（库中实际约 0.3 天数据）三次耗时 0.119 / 0.097 / 0.066 秒 | [V0.2-B 设计](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/superpowers/specs/2026-10-15-conduit-v0.2b-history-design.md) 第 10 节验收记录 | 环境实测 |
 
 ---
 
@@ -473,13 +474,13 @@ for (long ts = first; ts < scope.to(); ts += width) {
 
 ## 参考资料
 
-- Conduit IoT · V0.2-B 历史查询与曲线设计：[https://github.com/Clarence404/conduit-iot/blob/811e441/docs/superpowers/specs/2026-10-15-conduit-v0.2b-history-design.md](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/superpowers/specs/2026-10-15-conduit-v0.2b-history-design.md)
-- Conduit IoT · 遥测值全局语义（缺测与零值）：[https://github.com/Clarence404/conduit-iot/blob/811e441/docs/telemetry-value-semantics.md](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/telemetry-value-semantics.md)
-- Conduit IoT · 历史查询文件扫描上限报告：[https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-27-history-scan-limit.md](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-27-history-scan-limit.md)
-- Conduit IoT · 持久性验证（InfluxDB 写入落盘边界与遥测重放）：[https://github.com/Clarence404/conduit-iot/blob/811e441/docs/durability-validation.md](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/durability-validation.md)
-- Conduit IoT · 遥测重放设计：[https://github.com/Clarence404/conduit-iot/blob/811e441/docs/superpowers/specs/2026-10-20-conduit-telemetry-replay-design.md](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/superpowers/specs/2026-10-20-conduit-telemetry-replay-design.md)
+- Conduit IoT · V0.2-B 历史查询与曲线设计：[https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/superpowers/specs/2026-10-15-conduit-v0.2b-history-design.md](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/superpowers/specs/2026-10-15-conduit-v0.2b-history-design.md)
+- Conduit IoT · 遥测值全局语义（缺测与零值）：[https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/telemetry-value-semantics.md](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/telemetry-value-semantics.md)
+- Conduit IoT · 历史查询文件扫描上限报告：[https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-27-history-scan-limit.md](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-27-history-scan-limit.md)
+- Conduit IoT · 持久性验证（InfluxDB 写入落盘边界与遥测重放）：[https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/durability-validation.md](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/durability-validation.md)
+- Conduit IoT · 遥测重放设计：[https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/superpowers/specs/2026-10-20-conduit-telemetry-replay-design.md](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/superpowers/specs/2026-10-20-conduit-telemetry-replay-design.md)
 - InfluxDB 3 Core 文档：[https://docs.influxdata.com/influxdb3/core/](https://docs.influxdata.com/influxdb3/core/)
 - InfluxDB 行协议参考：[https://docs.influxdata.com/influxdb3/core/reference/line-protocol/](https://docs.influxdata.com/influxdb3/core/reference/line-protocol/)
 - Apache DataFusion · Scalar Functions（含 date_bin）：[https://datafusion.apache.org/user-guide/sql/scalar_functions.html](https://datafusion.apache.org/user-guide/sql/scalar_functions.html)
 
-> 下一篇：[多租户与授权](./6_tenant)
+> 下一篇：[多租户与授权](./6_tenant) —— 租户上下文与强制过滤、组合外键、受控系统通道、组织模型、角色绑定与 SQL 范围、会话吊销与邮件邀请

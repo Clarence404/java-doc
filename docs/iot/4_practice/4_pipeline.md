@@ -12,7 +12,7 @@ description: 总线接口与 Redis Streams 实现、消费与认领、重试与�
 
 ## 一、流水线在哪一段
 
-Conduit 的接入和处理是两个进程：`conduit-transport` 只管把设备协议的报文搬进总线，`conduit-server` 负责所有业务解析，两者只通过 `conduit-common` 里的消息格式和总线接口通信。为什么这样分见 [平台实战概览](./0_intro)。
+Conduit 的接入和处理是两个进程：`conduit-transport` 只管把设备协议的报文搬进总线，`conduit-server` 负责所有业务解析，两者在上行方向只通过 `conduit-common` 里的消息格式和总线接口通信（V0.4-A1 的下行指令另走下行流，见 [设备指令下发](./7_command)）。为什么这样分见 [平台实战概览](./0_intro)。
 
 ![数据流水线：从总线到时序库](../../assets/iot/conduit-pipeline.svg)
 
@@ -46,9 +46,9 @@ public record RawMessage(String productKey, String deviceKey, MessageType type, 
 }
 ```
 
-transport 从 MQTT topic 里解析出产品、设备和类型，`payload` 原样带走，一个字节都不解析。`MessageType` 有四种：`PROPERTY`（属性上报）、`EVENT`（事件，暂不支持）、`PRESENCE_CONNECTED` 与 `PRESENCE_DISCONNECTED`（EMQX 的上下线事件）。上下线事件和数据走同一条总线，由 server 更新在线状态。
+transport 从 MQTT topic 里解析出产品、设备和类型，`payload` 原样带走，一个字节都不解析。`MessageType` 有六种：`PROPERTY`（属性上报）、`EVENT`（事件，暂不支持）、`PRESENCE_CONNECTED` 与 `PRESENCE_DISCONNECTED`（EMQX 的上下线事件），以及 V0.4-A1 加的 `COMMAND_REPLY`（设备对指令的回执，来自 `up/reply`）与 `COMMAND_DISPATCH`（transport 报告一条指令的下发结果）。上下线事件、指令消息和数据走同一条总线，由 server 分别更新在线状态和指令状态。
 
-写进 Stream 时一条消息展开成几个字段，见 [`RawMessageCodec`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-common/src/main/java/dev/conduit/common/message/RawMessageCodec.java)：
+写进 Stream 时一条消息展开成几个字段，见 [`RawMessageCodec`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-common/src/main/java/dev/conduit/common/message/RawMessageCodec.java)：
 
 | Stream 字段 | 内容 |
 |-------------|------|
@@ -57,7 +57,7 @@ transport 从 MQTT topic 里解析出产品、设备和类型，`payload` 原样
 | `type` | 消息类型的枚举名 |
 | `payload` | 原始字节的 Base64 |
 | `receivedAt` | transport 收到的时间（毫秒） |
-| `attr.<名称>` | 协议相关的附加信息，目前只有 `attr.topic`（原始 topic） |
+| `attr.<名称>` | 附加信息：设备消息带 `attr.topic`（原始 topic）；`COMMAND_DISPATCH` 的结果也放在这里（`commandId`、`outcome`、`reason`、`at`），payload 为空 |
 
 - **payload 用 Base64**：Stream 的字段值按字符串处理，Base64 让二进制协议也能原样过总线，代价是体积大约三分之一
 - **`receivedAt` 是整条链路的时间参照**：设备没带 `ts` 时用它做采样时间，入库延迟指标也拿它当起点
@@ -81,7 +81,7 @@ public interface MessageBus {
 }
 ```
 
-语义是**至少一次**：消费者处理成功后必须 `ack`，否则消息会被重新认领。接口里没有任何 Redis 的字眼，将来换 Kafka 或 RabbitMQ 时只换实现；当前唯一的实现是 [`RedisStreamMessageBus`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-common/src/main/java/dev/conduit/common/bus/RedisStreamMessageBus.java)。
+语义是**至少一次**：消费者处理成功后必须 `ack`，否则消息会被重新认领。接口里没有任何 Redis 的字眼，将来换 Kafka 或 RabbitMQ 时只换实现；当前唯一的实现是 [`RedisStreamMessageBus`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-common/src/main/java/dev/conduit/common/bus/RedisStreamMessageBus.java)。
 
 | 方法 | Redis 命令 | 要点 |
 |------|-----------|------|
@@ -135,7 +135,7 @@ List<MapRecord<String, Object, Object>> claimed = redis.opsForStream().claim(
 
 ## 四、server：一批消息的处理顺序
 
-[`PipelineWorker`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/pipeline/PipelineWorker.java) 启动 `conduit.pipeline.workers` 条（默认 4）虚拟线程，每条是消费组 `conduit-server` 里的一个独立消费者。每条线程的循环很简单：
+[`PipelineWorker`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/pipeline/PipelineWorker.java) 启动 `conduit.pipeline.workers` 条（默认 4）虚拟线程，每条是消费组 `conduit-server` 里的一个独立消费者。每条线程的循环很简单：
 
 ```java
 while (running) {
@@ -153,19 +153,21 @@ while (running) {
 }
 ```
 
-读到的一批交给 [`PipelineProcessor#process`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/pipeline/PipelineProcessor.java)，顺序是固定的：
+读到的一批交给 [`PipelineProcessor#process`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/pipeline/PipelineProcessor.java)，顺序是固定的：
 
 | 步骤 | 做什么 | 粒度 |
 |------|--------|------|
-| ① 查身份 | 把本批属性消息的 deviceKey 去重，一次 `MGET` 查缓存，未命中的才回源 PostgreSQL | 每批一次 |
+| ① 查身份 | 把本批属性消息的 deviceKey 去重，一次 `MGET` 查缓存，未命中的一次批量回源 PostgreSQL（每块 1000 个 `IN`） | 每批一次 |
 | ② 解码与校验 | 逐条：设备存在、租户启用、设备启用、产品一致 → 选解码器解码 → 逐测点对物模型 | 每条 |
 | ③ 写 InfluxDB | 全部合格的点一次写入，写入要等 WAL 刷盘 | 每批一次 |
 | ④ 更新最新值 | 合并后一次 pipeline 提交，Lua 脚本逐测点比较时间戳 | 每批一次 |
 | ⑤ 确认 | 一次 `XACK` | 每批一次 |
 | ⑥ 标记在线 | 按设备取本批最大的 `receivedAt`，一次 pipeline；尽力而为，失败只记 WARN | 每批一次 |
+| ⑦ 指令消息 | 本批的回执与下发结果逐条改写 PostgreSQL 里的指令状态，成功的一次 `XACK` | 每条 |
 
 - **确认排在两个存储都写成功之后**：任何一步之前崩溃，消息都还在待确认列表里，60 秒后被认领重做
 - **上下线事件不进这条路**：处理完直接确认；`EVENT` 类型暂不支持，进死信 `UNSUPPORTED_TYPE`
+- **指令消息排在最后**：指令状态在 PostgreSQL，若在批内对数据库原地退避，PostgreSQL 故障期间一条回执就会让这个消费者的遥测入库停摆。所以指令消息等本批属性写库并确认之后才处理，可恢复错误不原地重试，只让该条保持未确认、等认领重投；它们的设备身份也在这一步另查，不参与 ① 的预取。细节见 [设备指令下发](./7_command)
 - **标记在线必须在确认之后**，而且不重试：它只是补偿「设备在 transport 订阅之前就已经连上、没收到连接事件」的情况，权威来源仍是 EMQX 的上下线事件
 - **解码与校验的规则**见 [物模型与解码](./2_thing_model)；时序库与最新值的存法见 [时序存储与历史查询](./5_telemetry)
 
@@ -197,6 +199,7 @@ while (running) {
 | `MALFORMED_JSON` / `INVALID_PARAMS` / `TS_OUT_OF_RANGE` | 载荷不是合法 JSON、测点非法、时间戳不在「过去 30 天到未来 5 分钟」内 |
 | `UNKNOWN_DEVICE` / `DEVICE_DISABLED` / `TENANT_DISABLED` / `PRODUCT_MISMATCH` | 设备不存在、被禁用、所属租户已停用、topic 里的产品与设备不符 |
 | `UNKNOWN_CODEC` / `UNSUPPORTED_TYPE` | 产品配置的解码器不存在；消息类型暂不支持 |
+| `INVALID_REPLY` / `UNKNOWN_COMMAND` | 指令回执不合法；回执或下发结果找不到属于该设备的指令（V0.4-A1） |
 | `FIELD_REJECTED` | 测点不符合物模型 |
 | `FIELD_TYPE_CONFLICT` | InfluxDB 逐行拒绝（同一测点前后类型不一致） |
 | `PROCESSING_ERROR` | 意外的运行时异常，只影响这一条 |
@@ -206,7 +209,7 @@ while (running) {
 
 ### 2、下游暂时不可用：原地退避
 
-InfluxDB、Redis、PostgreSQL 连不上时，[`Backoff`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/pipeline/Backoff.java) 在原地重试：1 秒起翻倍、30 秒封顶，**不限次数**，也不消耗投递次数。理由是「消息保持未确认」比「丢数据」好，下游恢复后接着处理即可。
+InfluxDB、Redis、PostgreSQL 连不上时（指令消息除外，见第四节），[`Backoff`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/pipeline/Backoff.java) 在原地重试：1 秒起翻倍、30 秒封顶，**不限次数**，也不消耗投递次数。理由是「消息保持未确认」比「丢数据」好，下游恢复后接着处理即可。
 
 关键在于怎么判断「可恢复」：
 
@@ -271,7 +274,7 @@ InfluxDB 3 的写入默认要等下一次 WAL 刷盘才返回，刷盘间隔默�
 | `conduit.pipeline.max-deliveries` | 5 | 超过进死信 |
 | `conduit.influx.max-request-bytes` | 8 MiB | 单次写入请求的字节上限 |
 
-同时给各 Java 容器设了内存上限（server 1500m、transport 512m）。
+同时给各 Java 容器设了内存上限（server 1500m、transport 512m）。2026-12-02 起镜像又显式使用 G1，`MaxRAMPercentage` 从 75 降到 60，给堆外内存留余量。
 
 ### 3、并发消费者：把等刷盘的时间摊薄
 
@@ -293,9 +296,9 @@ InfluxDB 3 的写入默认要等下一次 WAL 刷盘才返回，刷盘间隔默�
 
 每条消息 2 次串行的 Redis 网络往返，按每次约 0.15 毫秒算是 0.3 毫秒一条，约 3,300 条/秒，和实测峰值吻合。
 
-修复是把这两项也按批做（[往返定位报告](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-28-pipeline-redis-roundtrips.md)）：
+修复是把这两项也按批做（[往返定位报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-28-pipeline-redis-roundtrips.md)）：
 
-- **身份**：批内 deviceKey 去重后一次 `MGET`，未命中的才回源数据库
+- **身份**：批内 deviceKey 去重后一次 `MGET`，未命中的才回源数据库。起初未命中的是逐台查库；同一批设备的缓存往往同时过期，2026-12-02 压测里 8,000 台同时过期的那一批身份阶段长达 11～19 秒，之后改为一次进入系统模式、按每块 1000 个 `IN` 查询，再一次 pipeline 回填
 - **最新值**：每条仍然是一次 `EVALSHA`，但整批放进一个 pipeline 提交；Lua 脚本原样复用，「旧数据不覆盖新值」的语义一个字没动
 
 批量化带来一个新问题：一批里有一条坏数据怎么办。这里确立了一个模式，身份和最新值都照此处理：
@@ -323,13 +326,17 @@ for (PendingProperty item : candidates) {                // 批量失败：退�
 
 往返次数降下来之后，下一个瓶颈在 Redis 自己：最新值脚本每条消息调用一次，12,000 条/秒时 Redis 单线程用到 91%，其中 `EVALSHA` 占 58.9%，而 Redis 一满，transport 的 `XADD` 跟着排队。但一批几千条消息里同一台设备常有十几条，最新值只关心每个测点最新的那次写入。
 
-[`LatestCoalescer`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/main/java/dev/conduit/server/pipeline/LatestCoalescer.java) 在提交前剔除「被同批后续消息完全覆盖」的点：同一设备，位于它之后的某条消息 `ts` 不小于它、且测点集合包含它的全部测点，那它在每个测点上都不会是胜者，去掉不改变最终状态。
+[`LatestCoalescer`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/main/java/dev/conduit/server/pipeline/LatestCoalescer.java) 在提交前剔除「被同批后续消息完全覆盖」的点：同一设备，位于它之后的某条消息 `ts` 不小于它、且测点集合包含它的全部测点，那它在每个测点上都不会是胜者，去掉不改变最终状态。
 
 - **判定保守**：每台设备只拿「已保留的后续点里 `ts` 最大的那个」来比，覆盖不了全部测点就保留。宁可多调一次，也不冒漏写的险；这样每个点是 O(1) 判定
 - **被剔除的消息照常确认**：它对最新值的贡献已被后续点覆盖，对 InfluxDB 的写入不受影响
 - **只作用于批量路径**：批量失败退回逐条时不合并，出错路径与改动前一致
 
 效果是 10,000 条/秒档位上最新值阶段从 1856 毫秒降到 98 毫秒，每批周期从 3367 毫秒降到 942 毫秒。
+
+### 2、脚本改用文本型脚本源
+
+2026-12-02 用 JFR 剖析时又发现一处热点：Lua 脚本原先用 `RedisScript.of(Resource, …)` 加载，这种资源型脚本源每次取 SHA1 都要检查资源是否被修改，在 fat jar 里就是每次打开一个嵌套 jar 的 URL 连接。流水线按设备逐条 `EVALSHA`，8,000 条/秒时这一项占 server 约 23% 的 CPU 采样。现在由 `LuaScripts.load` 启动时读一次脚本文本、以文本构造 `RedisScript`，SHA1 只算一次，最新值与在线状态两段脚本都改用它。
 
 ---
 
@@ -342,7 +349,7 @@ for (PendingProperty item : candidates) {                // 批量失败：退�
 | `conduit.transport.mqtt.batch-size` | 64 | 一次提交到总线的最大条数；设为 1 即退回逐条 |
 | `conduit.transport.mqtt.batch-delay` | 5 毫秒 | 攒不满时最多等这么久，也是 PUBACK 的最坏额外延迟 |
 
-满 64 条立即提交，否则最迟 5 毫秒提交。提交仍在同一条线程上，批内按到达顺序、批间按提交顺序，顺序不变；确认的规则也不变，见 [可靠上报与接入层主备](./3_reliable_uplink)。
+满 64 条立即提交，否则最迟 5 毫秒提交。提交仍在同一条线程上，批内按到达顺序、批间按提交顺序，顺序不变；确认的规则也不变，见 [可靠上报与接入层主备](./3_reliable_uplink)。transport 改为身份池多活后，一个实例持有多条连接，各连接的消息交给实例内同一个合批提交器 `SharedBatcher`，由一条批提交线程合批写总线、按提交顺序回 PUBACK，避免流量分散到更多连接后每条连接的批变小，见 [transport 多活与连接风暴](./3_transport_multi_active)。
 
 ### 1、批大小和 EMQX 的在途窗口
 
@@ -352,7 +359,7 @@ transport 手里「还没提交的条目」，在 EMQX 那边就是「已投递�
 - **批等于窗口**：EMQX 发 N 条、等全部确认、再发 N 条，每批之间空一次完整往返，是停等协议
 - **窗口是批的若干倍**：提交当前批的同时下一批已经在途
 
-规则因此是 **`batch-size ≤ max_inflight`，且窗口应为批的若干倍**。窗口也不能无限大：在途消息堆在 EMQX 连接进程的信箱里，越过 `force_shutdown.max_mailbox_size` 连接会被强杀，所以完整的约束是 `batch-size ≤ max_inflight ≪ max_mailbox_size`，仓库默认 64 / 512 / 1000（EMQX 默认值）。信箱那一侧的故事留给 [压测与瓶颈排查](./10_capacity)。
+规则因此是 **`batch-size ≤ max_inflight`，且窗口应为批的若干倍**。窗口也不能无限大：在途消息堆在 EMQX 连接进程的信箱里，越过 `force_shutdown.max_mailbox_size` 连接会被强杀，所以完整的约束是 `batch-size ≤ max_inflight ≪ max_mailbox_size`。仓库默认批 64、窗口 512；信箱上限 EMQX 默认是 1000，独立部署每秒 8,000 条时就触发强杀，部署包已把设备监听器调到 10000，transport 连的内部监听器所属 zone 为 20 万。信箱那一侧的故事留给 [压测与瓶颈排查](./10_capacity)。
 
 每组只测了一次，绝对值要按区间理解；能站住的结论是「窗口大于批能显著提升吞吐」。同一份对照里把 Redis 的 `appendfsync` 从 `always` 放宽到 `everysec` 能多 32%，但没有采用：transport 拿 `XADD` 成功当作向设备确认的依据，刷盘策略怎么定的见 [可靠上报与接入层主备](./3_reliable_uplink)。
 
@@ -396,7 +403,7 @@ transport 手里「还没提交的条目」，在 EMQX 那边就是「已投递�
 
 | 维度 | Redis Streams（当前） | Kafka |
 |------|---------------------|-------|
-| 额外组件 | 无：最新值、在线状态、身份缓存、选主锁本来就要 Redis | 多一套集群要部署、监控、备份 |
+| 额外组件 | 无：最新值、在线状态、身份缓存、transport 身份租约本来就要 Redis | 多一套集群要部署、监控、备份 |
 | 至少一次 | 消费组 + 待确认列表 + 认领，逐条确认 | 消费组 + 位点提交，按分区顺序提交 |
 | 单条失败 | 这一条进死信，其余照常确认 | 位点是连续的，要自己做跳过或重试主题 |
 | 保留与回放 | 按条数裁剪（约 100 万条），内存为主 | 按时间或容量保留在磁盘，回放是常规能力 |
@@ -420,22 +427,23 @@ transport 手里「还没提交的条目」，在 EMQX 那边就是「已投递�
 
 | 结论 | 证据 | 类型 |
 |------|------|------|
-| RawMessage 与 Stream 字段互转，必填字段缺失时抛异常 | [`RawMessageCodecTest`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-common/src/test/java/dev/conduit/common/message/RawMessageCodecTest.java) | 单元 |
-| 批量发布按序返回、`XADD` 失败时逐条给出失败而不是整体抛出 | [`RedisStreamMessageBusIT#publishesBatchInOrderAndReturnsOneResultPerMessage`、`#batchReturnsPerMessageFailuresInsteadOfThrowingWhenXaddFails`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-common/src/test/java/dev/conduit/common/bus/RedisStreamMessageBusIT.java) | 集成 |
+| RawMessage 与 Stream 字段互转，必填字段缺失时抛异常 | [`RawMessageCodecTest`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-common/src/test/java/dev/conduit/common/message/RawMessageCodecTest.java) | 单元 |
+| 批量发布按序返回、`XADD` 失败时逐条给出失败而不是整体抛出 | [`RedisStreamMessageBusIT#publishesBatchInOrderAndReturnsOneResultPerMessage`、`#batchReturnsPerMessageFailuresInsteadOfThrowingWhenXaddFails`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-common/src/test/java/dev/conduit/common/bus/RedisStreamMessageBusIT.java) | 集成 |
 | 未确认的消息可被认领且投递次数加一；空闲不够久的不认领；认领不被队首刚认领过的条目饿死 | 同上，`#unackedMessageCanBeClaimedWithIncreasedDeliveryCount`、`#claimSkipsMessagesNotIdleLongEnough`、`#claimStaleIsNotStarvedByRecentlyClaimedEntriesAtHeadOfPending` | 集成 |
 | 死信带原因并确认原消息；`recordDead` 只留痕不确认；两个流都按上限近似裁剪 | 同上，`#deadLetterStoresReasonAndAcksOriginal`、`#recordDeadWritesDetailsButDoesNotAck`、`#publishTrimsStreamApproximately` | 集成 |
-| 合格数据写入 InfluxDB 与最新值；旧消息不覆盖最新值；各类坏消息进对应的死信 | [`PipelineIT`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/pipeline/PipelineIT.java) | 集成 |
+| 合格数据写入 InfluxDB 与最新值；旧消息不覆盖最新值；各类坏消息进对应的死信 | [`PipelineIT`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/pipeline/PipelineIT.java) | 集成 |
 | 未确认的消息被认领后处理；超过最大投递次数进死信 | 同上，`#unackedMessageIsClaimedAndProcessed`、`#messageExceedingMaxDeliveriesGoesToDeadLetter` | 集成 |
-| InfluxDB、Redis 不可用时原地重试到恢复；MyBatis 包装的数据库宕机也算可恢复 | [`PipelineProcessorTest#retriesWriteInPlaceUntilInfluxRecovers`、`#retriesLatestUpdateOnRedisFailure`、`#dbOutageWrappedByMyBatisIsRetriedInPlace`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/pipeline/PipelineProcessorTest.java)，[`BackoffTest`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/pipeline/BackoffTest.java) | 单元 |
+| InfluxDB、Redis 不可用时原地重试到恢复；MyBatis 包装的数据库宕机也算可恢复 | [`PipelineProcessorTest#retriesWriteInPlaceUntilInfluxRecovers`、`#retriesLatestUpdateOnRedisFailure`、`#dbOutageWrappedByMyBatisIsRetriedInPlace`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/pipeline/PipelineProcessorTest.java)，[`BackoffTest`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/pipeline/BackoffTest.java) | 单元 |
+| 指令消息在属性写库并确认之后处理；数据库故障时不原地重试、不阻塞同批属性入库，恢复后重投生效 | 同上，`#commandMessagesAreProcessedAfterThePropertyWriteAndAck`、`#databaseOutageOnCommandMessageDoesNotBlockPropertiesOfTheSameBatch`、`#redeliveredCommandIsAppliedOnceTheDatabaseIsBack` | 单元 |
 | 身份每批查一次、最新值每批提交一次；坏条目只让自己进死信 | 同上，`#identitiesAreLookedUpOncePerBatchAndLatestUpdatedOncePerBatch`、`#badLatestParametersDeadLetterOnlyThatMessageAndTheRestAreBatched` | 单元 |
 | 确认之后才标记在线；写死信记录后确认暂时失败不会重复写记录 | 同上，`#marksOnlineOnlyAfterAck`、`#transientAckFailureAfterDeadRecordDoesNotDuplicateTheRecord` | 单元 |
-| 入库延迟每条成功消息一个样本，死信与重放不计，时钟漂移不出负值 | 同上，`#recordsOneLatencySamplePerIngestedMessage` 等四项，[延迟指标报告](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-28-ingest-latency.md) | 单元 |
-| 批量更新最新值与逐条更新得到完全相同的状态 | [`LatestValueStoreIT#batchUpdateProducesExactlyTheSameStateAsOneByOneUpdates`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/telemetry/LatestValueStoreIT.java)，[批量化验证报告](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-28-pipeline-batch-redis.md) | 集成 |
-| 同批合并：后续更旧或测点不全时不剔除，同毫秒保留靠后的 | [`LatestCoalescerTest`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/pipeline/LatestCoalescerTest.java) | 单元 |
-| 超限批次按字节切成多次请求，跨块的拒绝行号映射正确，413 不可恢复 | [`TelemetryWriterTest`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-server/src/test/java/dev/conduit/server/telemetry/TelemetryWriterTest.java) | 单元 |
-| transport 攒满批或到时提交；部分成功时只重提失败的；回执在写入之后、确认之前；批内保序 | [`MqttProtocolAdapterTest`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-transport/src/test/java/dev/conduit/transport/mqtt/MqttProtocolAdapterTest.java) | 单元 |
-| 批固定 100 时吞吐钉在 100 条/秒，修复后排空 21 万条积压约 2,780 条/秒，行数与发送数一致 | [吞吐上限定位报告](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-27-load-test-and-pipeline-ceiling.md) | 压测 |
-| 发送中途强杀 server，重启后 500 条恰好入库 | [`ReliabilityE2EIT#killingTheServerMidStreamLosesNothing`](https://github.com/Clarence404/conduit-iot/blob/811e441/conduit-e2e/src/test/java/dev/conduit/e2e/ReliabilityE2EIT.java) | e2e |
+| 入库延迟每条成功消息一个样本，死信与重放不计，时钟漂移不出负值 | 同上，`#recordsOneLatencySamplePerIngestedMessage` 等四项，[延迟指标报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-28-ingest-latency.md) | 单元 |
+| 批量更新最新值与逐条更新得到完全相同的状态 | [`LatestValueStoreIT#batchUpdateProducesExactlyTheSameStateAsOneByOneUpdates`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/telemetry/LatestValueStoreIT.java)，[批量化验证报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-28-pipeline-batch-redis.md) | 集成 |
+| 同批合并：后续更旧或测点不全时不剔除，同毫秒保留靠后的 | [`LatestCoalescerTest`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/pipeline/LatestCoalescerTest.java) | 单元 |
+| 超限批次按字节切成多次请求，跨块的拒绝行号映射正确，413 不可恢复 | [`TelemetryWriterTest`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-server/src/test/java/dev/conduit/server/telemetry/TelemetryWriterTest.java) | 单元 |
+| transport 攒满批或到时提交；部分成功时只重提失败的；回执在写入之后、确认之前；批内保序 | [`MqttProtocolAdapterTest`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-transport/src/test/java/dev/conduit/transport/mqtt/MqttProtocolAdapterTest.java) | 单元 |
+| 批固定 100 时吞吐钉在 100 条/秒，修复后排空 21 万条积压约 2,780 条/秒，行数与发送数一致 | [吞吐上限定位报告](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-27-load-test-and-pipeline-ceiling.md) | 压测 |
+| 发送中途强杀 server，重启后 500 条恰好入库 | [`ReliabilityE2EIT#killingTheServerMidStreamLosesNothing`](https://github.com/Clarence404/conduit-iot/blob/83f63df/conduit-e2e/src/test/java/dev/conduit/e2e/ReliabilityE2EIT.java) | e2e |
 
 ---
 
@@ -454,23 +462,23 @@ transport 手里「还没提交的条目」，在 EMQX 那边就是「已投递�
 
 - transport 只把报文包成 `RawMessage` 写进总线，不做业务解析；payload 以 Base64 放进 Stream 字段，`receivedAt` 是全链路的时间参照
 - `MessageBus` 接口屏蔽了 Redis：发布、读取、认领、确认、死信、范围读取；当前实现是 Redis Streams 的 `XADD`、`XREADGROUP`、`XPENDING` + `XCLAIM`、`XACK`
-- server 一批的顺序是「查身份 → 解码校验 → 写 InfluxDB → 更新最新值 → 确认 → 标记在线」，两个存储都写成功才确认；重复由同时间戳覆盖与按 `ts` 比较吸收
+- server 一批的顺序是「查身份 → 解码校验 → 写 InfluxDB → 更新最新值 → 确认 → 标记在线」，两个存储都写成功才确认，指令消息排在最后且不原地退避；重复由同时间戳覆盖与按 `ts` 比较吸收
 - 错误分三类：消息本身有问题进死信；下游不可用原地退避 1 秒到 30 秒、不限次数；处理到一半中断的保持未确认，60 秒后被认领，超过 5 次进死信
 - 入库吞吐约等于批大小除以 WAL 刷盘周期：批默认 20000、按 8 MiB 切块、4 个消费者并发；413 与 400 不可恢复；不要缩短刷盘间隔
-- Redis 往返按批做：身份一次 `MGET`、最新值一次 pipeline，批量失败退回逐条；同批合并让最新值阶段从 1856 毫秒降到 98 毫秒
+- Redis 往返按批做：身份一次 `MGET`、未命中的批量回源，最新值一次 pipeline，批量失败退回逐条；同批合并让最新值阶段从 1856 毫秒降到 98 毫秒
 - transport 微批 64 条或 5 毫秒；`batch-size ≤ max_inflight ≪ max_mailbox_size`，窗口是批的若干倍
 - server 慢时积压在 Redis 流里而设备侧毫无察觉，所以容量看积压与计数守恒，不看客户端
 - 选 Redis Streams 是因为这个阶段够用且不加组件，代价是缓冲深度有限、扩不出去；接口已抽象，换 Kafka 时只换实现
 
 ## 参考资料
 
-- Conduit IoT · V0.1 设计（数据流与错误处理）：[https://github.com/Clarence404/conduit-iot/blob/811e441/docs/superpowers/specs/2026-10-14-conduit-v0.1-design.md](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/superpowers/specs/2026-10-14-conduit-v0.1-design.md)
-- Conduit IoT · 吞吐上限定位、根因与修复：[https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-27-load-test-and-pipeline-ceiling.md](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-27-load-test-and-pipeline-ceiling.md)
-- Conduit IoT · 流水线入库瓶颈定位（Redis 往返）：[https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-28-pipeline-redis-roundtrips.md](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-28-pipeline-redis-roundtrips.md)
-- Conduit IoT · 出口侧瓶颈定量对照：[https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-28-throughput-ab.md](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-28-throughput-ab.md)
-- Conduit IoT · 压测 VM 不崩溃的最大吞吐：[https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-29-vm-max-throughput.md](https://github.com/Clarence404/conduit-iot/blob/811e441/docs/test-reports/2026-10-29-vm-max-throughput.md)
+- Conduit IoT · V0.1 设计（数据流与错误处理）：[https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/superpowers/specs/2026-10-14-conduit-v0.1-design.md](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/superpowers/specs/2026-10-14-conduit-v0.1-design.md)
+- Conduit IoT · 吞吐上限定位、根因与修复：[https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-27-load-test-and-pipeline-ceiling.md](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-27-load-test-and-pipeline-ceiling.md)
+- Conduit IoT · 流水线入库瓶颈定位（Redis 往返）：[https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-28-pipeline-redis-roundtrips.md](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-28-pipeline-redis-roundtrips.md)
+- Conduit IoT · 出口侧瓶颈定量对照：[https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-28-throughput-ab.md](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-28-throughput-ab.md)
+- Conduit IoT · 压测 VM 不崩溃的最大吞吐：[https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-29-vm-max-throughput.md](https://github.com/Clarence404/conduit-iot/blob/83f63df/docs/test-reports/2026-10-29-vm-max-throughput.md)
 - Redis 文档 · Streams：[https://redis.io/docs/latest/develop/data-types/streams/](https://redis.io/docs/latest/develop/data-types/streams/)
 - Redis 文档 · XPENDING：[https://redis.io/docs/latest/commands/xpending/](https://redis.io/docs/latest/commands/xpending/)
 - Spring Data Redis Reference · Redis Streams：[https://docs.spring.io/spring-data/redis/reference/redis/redis-streams.html](https://docs.spring.io/spring-data/redis/reference/redis/redis-streams.html)
 
-> 下一篇：[时序存储与历史查询](./5_telemetry)
+> 下一篇：[时序存储与历史查询](./5_telemetry) —— InfluxDB 3 宽表建模与写入、Redis 最新值、历史查询自动聚合、缺测与零值、扫描文件上限、数据新鲜度
