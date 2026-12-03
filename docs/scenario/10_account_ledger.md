@@ -369,4 +369,4 @@ FROM account_journal WHERE biz_date = #{date} GROUP BY account_no, biz_date;
 - Martin Fowler, Accounting Entry：[https://martinfowler.com/eaaDev/AccountingEntry.html](https://martinfowler.com/eaaDev/AccountingEntry.html)
 - Martin Fowler, Reversal Adjustment：[https://martinfowler.com/eaaDev/ReversalAdjustment.html](https://martinfowler.com/eaaDev/ReversalAdjustment.html)
 
-> 下一篇：[秒杀](./11_seckill) —— 分层限流、Redis 原子预扣、MQ 异步下单与超时关单的完整链路。
+> 下一篇：[排队与预约](./10_reservation) —— 按时段切片的号源模型、放号与抢号、虚拟排队与放行速率、爽约与候补递补、防黄牛、到点提醒、容量估算
