@@ -359,4 +359,4 @@ public static Point snap(double lng, double lat) {
 - MySQL 空间便捷函数（ST_Distance_Sphere）：[https://dev.mysql.com/doc/refman/8.4/en/spatial-convenience-functions.html](https://dev.mysql.com/doc/refman/8.4/en/spatial-convenience-functions.html)
 - geohash-java：[https://github.com/kungfoo/geohash-java](https://github.com/kungfoo/geohash-java)
 
-> 下一篇：[短链接](./21_shorturl) —— 短码生成、存储与缓存、跳转与统计、高可用。
+> 下一篇：[推荐系统](./20_recommend) —— 召回粗排精排重排与延迟预算、多路召回、实时特征与样本拼接、已曝光去重与打散、冷启动、A/B 实验、容量估算

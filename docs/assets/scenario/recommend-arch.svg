@@ -1,0 +1,113 @@
+<svg viewBox="0 0 680 394" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif" font-size="12">
+  <style>
+    :root {
+      --fg:#1a1a2e; --muted:#6b7280; --bg:#f8f9fc; --card:#ffffff; --border:#e2e8f0;
+      --p:#6366f1; --b:#0284c7; --g:#059669; --y:#d97706; --r:#dc2626;
+    }
+    :root[data-theme="dark"] {
+      --fg:#e5e7eb; --muted:#9ca3af; --bg:#1a1a2e; --card:#252540; --border:#3a3a5c;
+      --p:#818cf8; --b:#38bdf8; --g:#34d399; --y:#fbbf24; --r:#f87171;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg:#e5e7eb; --muted:#9ca3af; --bg:#1a1a2e; --card:#252540; --border:#3a3a5c;
+        --p:#818cf8; --b:#38bdf8; --g:#34d399; --y:#fbbf24; --r:#f87171;
+      }
+    }
+    .layer { fill:var(--card); stroke-width:1.5; }
+    .name { font-weight:600; font-size:13px; }
+    .sub { fill:var(--muted); font-size:11px; }
+    .arr { stroke:var(--muted); stroke-width:1.6; fill:none; marker-end:url(#a); }
+  </style>
+  <defs>
+    <marker id="a" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <polygon points="0 0,7 3.5,0 7" fill="var(--muted)"/>
+    </marker>
+  </defs>
+  <text x="340" y="26" text-anchor="middle" font-weight="700" font-size="14" fill="var(--fg)">推荐系统整体架构</text>
+
+  <!-- 第一行：编排服务与客户端 -->
+  <rect class="layer" x="20" y="44" width="508" height="60" rx="8" stroke="var(--p)"/>
+  <text class="name" x="274" y="70" text-anchor="middle" fill="var(--p)">推荐编排服务</text>
+  <text class="sub" x="274" y="88" text-anchor="middle">并行召回 · 分段超时与降级 · 结果组装</text>
+
+  <rect class="layer" x="548" y="44" width="112" height="60" rx="8" stroke="var(--p)"/>
+  <text class="name" x="604" y="70" text-anchor="middle" fill="var(--p)">客户端</text>
+  <text class="sub" x="604" y="88" text-anchor="middle">请求 / 曝光</text>
+  <line class="arr" x1="548" y1="74" x2="530" y2="74"/>
+
+  <!-- 第二行：漏斗各阶段 -->
+  <line class="arr" x1="76" y1="104" x2="76" y2="132"/>
+  <rect class="layer" x="20" y="134" width="112" height="60" rx="8" stroke="var(--b)"/>
+  <text class="name" x="76" y="160" text-anchor="middle" fill="var(--b)">召回</text>
+  <text class="sub" x="76" y="178" text-anchor="middle">百万 → 数千</text>
+  <line class="arr" x1="132" y1="164" x2="150" y2="164"/>
+
+  <rect class="layer" x="152" y="134" width="112" height="60" rx="8" stroke="var(--b)"/>
+  <text class="name" x="208" y="160" text-anchor="middle" fill="var(--b)">过滤</text>
+  <text class="sub" x="208" y="178" text-anchor="middle">已曝光 · 下架</text>
+  <line class="arr" x1="264" y1="164" x2="282" y2="164"/>
+
+  <rect class="layer" x="284" y="134" width="112" height="60" rx="8" stroke="var(--b)"/>
+  <text class="name" x="340" y="160" text-anchor="middle" fill="var(--b)">粗排</text>
+  <text class="sub" x="340" y="178" text-anchor="middle">数千 → 数百</text>
+  <line class="arr" x1="396" y1="164" x2="414" y2="164"/>
+
+  <rect class="layer" x="416" y="134" width="112" height="60" rx="8" stroke="var(--b)"/>
+  <text class="name" x="472" y="160" text-anchor="middle" fill="var(--b)">精排</text>
+  <text class="sub" x="472" y="178" text-anchor="middle">数百 → 数十</text>
+  <line class="arr" x1="528" y1="164" x2="546" y2="164"/>
+
+  <rect class="layer" x="548" y="134" width="112" height="60" rx="8" stroke="var(--b)"/>
+  <text class="name" x="604" y="160" text-anchor="middle" fill="var(--b)">重排</text>
+  <text class="sub" x="604" y="178" text-anchor="middle">打散 → 一页</text>
+  <line class="arr" x1="604" y1="134" x2="604" y2="106"/>
+
+  <!-- 第三行：在线依赖 -->
+  <rect class="layer" x="20" y="224" width="112" height="60" rx="8" stroke="var(--y)"/>
+  <text class="name" x="76" y="250" text-anchor="middle" fill="var(--y)">召回索引</text>
+  <text class="sub" x="76" y="268" text-anchor="middle">i2i · 向量 · 热门</text>
+  <line class="arr" x1="76" y1="224" x2="76" y2="196"/>
+
+  <rect class="layer" x="152" y="224" width="112" height="60" rx="8" stroke="var(--y)"/>
+  <text class="name" x="208" y="250" text-anchor="middle" fill="var(--y)">曝光记录</text>
+  <text class="sub" x="208" y="268" text-anchor="middle">布隆过滤器</text>
+  <line class="arr" x1="208" y1="224" x2="208" y2="196"/>
+
+  <rect class="layer" x="284" y="224" width="112" height="60" rx="8" stroke="var(--y)"/>
+  <text class="name" x="340" y="250" text-anchor="middle" fill="var(--y)">特征服务</text>
+  <text class="sub" x="340" y="268" text-anchor="middle">离线 + 实时特征</text>
+  <line class="arr" x1="340" y1="224" x2="340" y2="196"/>
+
+  <rect class="layer" x="416" y="224" width="112" height="60" rx="8" stroke="var(--y)"/>
+  <text class="name" x="472" y="250" text-anchor="middle" fill="var(--y)">模型服务</text>
+  <text class="sub" x="472" y="268" text-anchor="middle">批量打分</text>
+  <line class="arr" x1="472" y1="224" x2="472" y2="196"/>
+
+  <rect class="layer" x="548" y="224" width="112" height="60" rx="8" stroke="var(--y)"/>
+  <text class="name" x="604" y="250" text-anchor="middle" fill="var(--y)">运营规则</text>
+  <text class="sub" x="604" y="268" text-anchor="middle">打散 · 强插</text>
+  <line class="arr" x1="604" y1="224" x2="604" y2="196"/>
+
+  <!-- 第四行：日志与离线链路 -->
+  <rect class="layer" x="20" y="314" width="112" height="60" rx="8" stroke="var(--g)"/>
+  <text class="name" x="76" y="340" text-anchor="middle" fill="var(--g)">行为日志</text>
+  <text class="sub" x="76" y="358" text-anchor="middle">曝光 · 点击</text>
+  <line class="arr" x1="132" y1="344" x2="150" y2="344"/>
+
+  <rect class="layer" x="152" y="314" width="112" height="60" rx="8" stroke="var(--g)"/>
+  <text class="name" x="208" y="340" text-anchor="middle" fill="var(--g)">Kafka</text>
+  <text class="sub" x="208" y="358" text-anchor="middle">按用户分区</text>
+  <line class="arr" x1="264" y1="344" x2="282" y2="344"/>
+
+  <rect class="layer" x="284" y="314" width="112" height="60" rx="8" stroke="var(--g)"/>
+  <text class="name" x="340" y="340" text-anchor="middle" fill="var(--g)">Flink</text>
+  <text class="sub" x="340" y="358" text-anchor="middle">实时特征 / 样本</text>
+  <line class="arr" x1="340" y1="314" x2="340" y2="286"/>
+  <line class="arr" x1="396" y1="344" x2="414" y2="344"/>
+
+  <rect class="layer" x="416" y="314" width="244" height="60" rx="8" stroke="var(--g)"/>
+  <text class="name" x="538" y="340" text-anchor="middle" fill="var(--g)">离线训练与构建</text>
+  <text class="sub" x="538" y="358" text-anchor="middle">模型 · i2i 表 · 向量索引</text>
+  <line class="arr" x1="472" y1="314" x2="472" y2="286"/>
+</svg>
