@@ -148,8 +148,8 @@ const SIDEBAR = Object.fromEntries(ALL_MODULES.map(m => [`/${m.dir}/`, sidebarOf
 const groupByName: Record<string, any> = Object.fromEntries(GROUPS.map((g: any) => [g.name, g]));
 const moduleLinks = (name: string) => groupByName[name].modules.map((m: any) => ({text: m.nav ?? m.name, link: overviewLink(m.dir)}));
 const MENUS: [string, string[]][] = [
-    ['基础', ['基础体系']],
-    ['框架', ['框架生态']],
+    ['基础体系', ['基础体系']],
+    ['框架生态', ['框架生态']],
     ['数据存储', ['数据存储']],
     ['分布式', ['分布式']],
     ['架构设计', ['架构设计']],
