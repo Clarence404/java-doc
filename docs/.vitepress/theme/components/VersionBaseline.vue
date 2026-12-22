@@ -1,6 +1,6 @@
 <script setup>
 // 版本基线速查：由 site.js 的 BASELINE 生成，按类别分表。用法：<VersionBaseline />
-import {BASELINE} from '../site.js';
+import {BASELINE} from '../../site.js';
 
 const cats = [...new Set(BASELINE.versions.map(v => v.cat))]
     .map(cat => ({cat, items: BASELINE.versions.filter(v => v.cat === cat)}));
@@ -8,7 +8,7 @@ const cats = [...new Set(BASELINE.versions.map(v => v.cat))]
 
 <template>
   <p class="vb-date">基线时间：{{ BASELINE.date }}</p>
-  <!-- 不加外层容器：类别标题需要是 #markdown-content 的直接子元素，右侧目录（TOC）才能收录 -->
+  <!-- 类别标题用 h2 并带 id，右侧目录（此页内容）才能收录 -->
   <template v-for="c in cats" :key="c.cat">
     <h2 :id="'vb-' + c.cat">{{ c.cat }}</h2>
     <ul class="vb-list">

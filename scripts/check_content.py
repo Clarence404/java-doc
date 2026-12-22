@@ -20,11 +20,11 @@ def rel(path):
 
 
 def articles():
-    """docs 下全部 Markdown（不含 .vuepress 与首页）。"""
+    """docs 下全部 Markdown（不含 .vitepress 与首页）。"""
     for root, dirs, files in os.walk(DOCS):
-        dirs[:] = [d for d in dirs if d not in ('.vuepress', 'node_modules', 'public', 'assets')]
+        dirs[:] = [d for d in dirs if d not in ('.vitepress', 'node_modules', 'public', 'assets')]
         for f in files:
-            if f.endswith('.md') and rel(os.path.join(root, f)) != 'README.md':
+            if f.endswith('.md') and rel(os.path.join(root, f)) != 'index.md':
                 yield os.path.join(root, f)
 
 
@@ -187,7 +187,7 @@ def main():
                 report(f'下一篇链接文字「{m.group(1)}」与目标标题「{titles[target]}」不一致')
 
     # 有答案页的模块必须有题单，题单引用的答案页与 site.js 一致
-    site = open(os.path.join(DOCS, '.vuepress', 'site.js'), encoding='utf-8').read()
+    site = open(os.path.join(DOCS, '.vitepress', 'site.js'), encoding='utf-8').read()
     for d, iv in re.findall(r"dir: '([^']+)', interview: \[([^\]]*)\]", site):
         pages = set(re.findall(r"'([^']+)'", iv))
         q = texts.get(f'{d}/99_interview.md')

@@ -2,8 +2,8 @@
 // 学习路线：由 site.js 的 ROUTES 生成，文章标题与简介取文章的 H1 与 description。
 // 用法：<LearningRoutes />；每篇可勾「已读」，记录按文章路径存在浏览器本地，同一篇在多条路线里只需勾一次
 import {onMounted, reactive} from 'vue';
-import {RouteLink} from 'vuepress/client';
-import routes from '@temp/routes-data.js';
+import RouteLink from '../RouteLink.vue';
+import routes from 'virtual:site-data/routes-data';
 
 const READ_KEY = 'route-read';
 const read = reactive({});
@@ -37,7 +37,7 @@ function reset(r) {
 </script>
 
 <template>
-  <!-- 不加外层容器：路线标题需要是 #markdown-content 的直接子元素，右侧目录（TOC）才能收录 -->
+  <!-- 路线标题用 h2 并带 id，右侧目录（此页内容）才能收录 -->
   <template v-for="(r, ri) in routes" :key="r.name">
     <h2 :id="'route-' + (ri + 1)">{{ r.name }}</h2>
     <div class="lr-head">

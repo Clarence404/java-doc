@@ -1,4 +1,4 @@
-// 首页「杂志式 Bento 目录」样式：全部限定在 .editorial-home 内，颜色随主题的 html[data-theme] 切换
+// 首页「杂志式 Bento 目录」样式：全部限定在 .editorial-home 内，颜色随主题的 html.dark 切换
 // 动效原则：只保留一次性入场与悬停过渡，无循环动画、无 backdrop-filter；系统要求减少动态时全部关闭
 
 @mixin dark-tokens {
@@ -73,10 +73,8 @@
   --grain-o: .05;
   --grain-f: none;
 }
-html[data-theme="dark"] .editorial-home{ @include dark-tokens; }
-@media (prefers-color-scheme: dark){
-  html:not([data-theme]) .editorial-home{ @include dark-tokens; }
-}
+// VitePress 用 <html class="dark"> 表示深色（「跟随系统」也由它解析后加上这个类）
+html.dark .editorial-home{ @include dark-tokens; }
 @media (min-width: 768px){ .editorial-home{ --gutter: 32px; } }
 
 .editorial-home{

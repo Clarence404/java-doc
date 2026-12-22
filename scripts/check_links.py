@@ -10,7 +10,7 @@ from urllib.parse import unquote
 
 sys.stdout.reconfigure(encoding='utf-8')
 DOCS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs')
-DIST = os.path.join(DOCS, '.vuepress', 'dist')
+DIST = os.path.join(DOCS, '.vitepress', 'dist')
 LINK = re.compile(r'\]\(([^)\s]+)\)|RouteLink to="([^"]+)"')
 _ids = {}
 
@@ -30,7 +30,7 @@ def main():
         return 1
     missing, bad = [], []
     for root, dirs, files in os.walk(DOCS):
-        dirs[:] = [d for d in dirs if d not in ('.vuepress', 'node_modules', 'public')]
+        dirs[:] = [d for d in dirs if d not in ('.vitepress', 'node_modules', 'public')]
         for f in files:
             if not f.endswith('.md'):
                 continue
@@ -48,7 +48,7 @@ def main():
                     continue
                 base = os.path.join(DOCS, path.lstrip('/')) if path.startswith('/') else os.path.normpath(os.path.join(root, path))
                 base = re.sub(r'\.(md|html)$', '', base)
-                md = os.path.join(base, 'README.md') if base.endswith(os.sep) else base + '.md'
+                md = os.path.join(base, 'index.md') if base.endswith(os.sep) else base + '.md'
                 if not os.path.exists(md):
                     missing.append((src, link))
                 elif anchor and html.unescape(unquote(anchor)) not in ids_for(md):

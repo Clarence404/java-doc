@@ -1,14 +1,15 @@
 <script setup>
-// 本篇相关面试题：数据由构建插件写入页面数据 relatedQuestions（见 config.js 的 computeRelatedQuestions），
-// 挂在 Layout 的 contentAfter 插槽，出现在正文最后；题号旁的点取自题单自测模式的「会 / 不会」标记
+// 本篇相关面试题：数据由 config.mts 反推后写入该页 frontmatter 的 relatedQuestions，
+// 挂在主题 Layout 的 doc-after 插槽，出现在正文最后；题号旁的点取自题单自测模式的「会 / 不会」标记
 import {computed, onMounted, reactive, ref} from 'vue';
-import {RouteLink, usePageData} from 'vuepress/client';
+import {useData} from 'vitepress';
+import RouteLink from '../RouteLink.vue';
 
 const FOLD = 8;
 const MARKS_KEY = 'interview-marks';
 
-const page = usePageData();
-const list = computed(() => page.value.relatedQuestions ?? []);
+const {frontmatter} = useData();
+const list = computed(() => frontmatter.value.relatedQuestions ?? []);
 const expanded = ref(false);
 const shown = computed(() => (expanded.value ? list.value : list.value.slice(0, FOLD)));
 const marks = reactive({});

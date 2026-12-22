@@ -1,6 +1,6 @@
 # java-doc 知识库总览
 
-> Java 后端技术知识体系文档站，基于 VuePress 构建，覆盖从基础原理到系统架构的完整知识图谱。
+> Java 后端技术知识体系文档站，基于 VitePress 构建，覆盖从基础原理到系统架构的完整知识图谱。
 > 定位：开发总结 + 工程实践参考手册。
 
 ---
@@ -116,10 +116,11 @@ docs/
 - 文章 frontmatter：每篇文章开头写一行 `description`（覆盖内容，「、」或「 / 」分隔的要点，15–60 字，不加逗号与句号；总览页不写，题单页 `99_interview` 统一写「X 方向题目清单」，不受 15 字下限约束），供总览页导航表与网页 meta 使用，`docs:check` 会检查字数与标点；侧边栏、导航表中的显示名取 `# 标题`；若标题以所在分组名开头，侧边栏自动去掉该前缀（如 MySQL 组内「MySQL 索引」显示为「索引」），H1 本身保持完整（用于页面标题与搜索）；标题不加「专项 - 」之类的修饰前缀，概述类页面统一叫「概览」
 - 面试题：题目和答案只写在 `docs/interview/` 的答案页（H1「X 面试题解答」，分组 `##` + 题目 `### Q<n>：`）；模块内 `99_interview.md`（H1「高频面试题」）不手写题目，只放 `<InterviewList page="15_mq" />`，构建时从答案页自动生成可点击的题单（一页对应多个模块时加 `groups="1-10"` 取部分分组）；答案页与模块一一对应（Java、Vert.x 与 Quarkus、业务场景各两页，项目演进共用项目难点与亮点页的「项目演进串讲」分组），文件编号按导航分组与模块顺序排列，首页面试题解卡片与侧边栏都按这个顺序显示
 - 答案页写法（简洁口语化，每题 8–12 行）：`**一句话**：` 大白话结论 → 3–5 条一行要点（术语后跟一句通俗解释）→ 至多一张小对比表 → 可选 `**常见坑**：` 1–2 条 → `→ 详见` 链接正文；对比类题目（「A 和 B 的区别」）表格是答案主体时，可写成「一句话 → 对比表 → 要点」，要点接着表格补充；JEP 编号、版本沿革、边界细节留在正文，不写进答案页；例外：项目难点与亮点页（`22_scenario_highlights`）用「一句话 / 背景问题 / 方案要点 / 可量化的效果 / 追问」五段式，每题约 20 行
-- 站点目录：除文章本身外，所有配置只在 `docs/.vuepress/site.js` 维护（模块、分组、名称、侧边栏分组、子目录、答案页对应关系、首页推荐博客 / 页脚）；导航栏、侧边栏、面包屑、总览页导航表和首页都由它与文章自动生成，不在其他文件重复维护
+- 站点目录：除文章本身外，所有配置只在 `docs/.vitepress/site.js` 维护（模块、分组、名称、侧边栏分组、子目录、答案页对应关系、首页推荐博客 / 页脚）；侧边栏、总览页导航卡片和首页都由它与文章自动生成，不在其他文件重复维护；唯一例外是顶部菜单把哪些分组并在一起（`docs/.vitepress/config.mts` 的 `MENUS`）
+- 站点框架：VitePress 默认主题加少量定制，代码都在 `docs/.vitepress/`：`config.mts`（侧边栏、导航、题单 / 学习路线 / 本篇相关面试题的数据、旧地址跳转、中文搜索）、`theme/`（组件与样式 `custom.css`）、`homeStats.js`（首页统计）、`slugify.js`（标题锚点规则，与 VitePress 渲染的 id 一致）、`search.ts`（本地搜索的中文分词）；组件的数据经虚拟模块 `virtual:site-data/*` 提供；静态资源（logo、图标）在 `docs/public/`
 - 分组侧边栏：篇数较多的模块（interview / java / jvm / spring / spring-boot / scenario / patterns / nosql / cache / distributed / service-governance / cloud-native / testing），以及带实验篇的 high-perf（1–11 号原理篇不分组，12 号起归入「实战实验」）、high-con（1–8 号原理篇不分组，9 号起归入「实战实验」）与 high-avail（1–11 号原理篇不分组，12 号起归入「实战实验」）在 `site.js` 对应模块的 `sidebar` 字段里写每组的起始编号 `from`，编号 ≥ `from` 的文章自动归入该组，组内编号可以不连续，不写 `text` 的分组（如 messaging 的 `{from: 9}`）表示从该编号起恢复平铺（`0_overview`、90 号以后的附录与 `99_interview` 不分组；interview 另用 `stripSuffix` 去掉标题末尾的「面试题解答」）；ai / algorithms / database / handbook / iot / java-frameworks 按子目录自动分组（iot 的 `4_practice` 里 7 号是设备指令下发，设备影子的实现篇同号续接为 `7_shadow`，8–9 号预留给 OTA、规则引擎在 Conduit 的实现篇），子目录在 `subdirs` 登记
-- 面包屑名称：目录没有 README 时主题会自动生成目录页，模块目录用 `site.js` 的 `name`，子目录的中文名登记在模块的 `subdirs` 字段；新增子目录时同步添加，否则面包屑会显示首字母大写的目录名
-- 首页：`docs/README.md` 使用 `layout: HomeLayout`（杂志式 Bento 首页），实现在 `.vuepress/components/home/HomeEditorial.vue`；内容全部来自 `site.js`（模块、分组、推荐博客、页脚）与文章（开发总结速查取答案页的标题与 description）；文章数 / 题数 / 答案页数 / SVG 数由 `.vuepress/plugins/homeStats.js` 在构建时自动统计；分组配色按分组数量从品牌渐变自动取色
+- 子目录名称：子目录的中文名登记在模块的 `subdirs` 字段，用作侧边栏分组名；新增子目录时同步添加，否则不会成为侧边栏分组
+- 首页：`docs/index.md`（`layout: page`，正文只有 `<HomeEditorial />`，杂志式 Bento 首页），实现在 `.vitepress/theme/components/home/HomeEditorial.vue`；内容全部来自 `site.js`（模块、分组、推荐博客、页脚）与文章（开发总结速查取答案页的标题与 description）；文章数 / 题数 / 答案页数 / SVG 数由 `.vitepress/homeStats.js` 在构建时自动统计；分组配色按分组数量从品牌渐变自动取色
 - 模块边界：同一主题只保留一个主文档，其他模块用一句话概括 + 链接，不重复展开；三高模块写系统级策略，具体技术细节链接到 cache / database / messaging / jvm 等模块
 - 文件夹命名：全小写，多单词使用连字符（kebab-case），如 `cloud-native`、`spring-boot`
 - 图片存放：`docs/assets/<模块名>/`
@@ -131,7 +132,7 @@ docs/
 
 ## 目录维护
 
-站点有哪些模块、怎么分组、叫什么名字，统一在 `docs/.vuepress/site.js` 配置；模块里有哪些文章、什么顺序、导航表里写什么，由 Markdown 文件本身决定。
+站点有哪些模块、怎么分组、叫什么名字，统一在 `docs/.vitepress/site.js` 配置；模块里有哪些文章、什么顺序、导航表里写什么，由 Markdown 文件本身决定。
 
 ### 新增一篇文章（只改 1 处）
 
@@ -145,26 +146,26 @@ description: 要点一、要点二、要点三
 # 文章标题
 ```
 
-侧边栏、总览页导航表（`<ModuleNav />`）、首页文章数会自动更新，无需改任何配置。开发服务器下新增文件需重启后才出现在侧边栏和导航表中。
+侧边栏、总览页导航卡片（`<ModuleNav />`）、首页文章数会自动更新，无需改任何配置。开发服务器下新增文件需重启后才出现在侧边栏和导航表中。
 
 ### 数据来源
 
 | 数据 | 来源 | 作用在哪里 |
 |------|------|------------|
-| 分组 `name` / `tagline` | `site.js` | 导航下拉分组名、首页分组卡片的名称与标语 |
-| 模块 `name` | `site.js` | 面包屑、首页、平铺导航中的模块名 |
+| 分组 `name` / `tagline` | `site.js` | 首页分组卡片的名称与标语、合并菜单（工程运维、专题）里的分段名 |
+| 模块 `name` | `site.js` | 首页、顶部菜单下拉中的模块名 |
 | 模块 `nav`（可选） | `site.js` | 导航栏短名，不写则用 `name` |
 | 模块 `dir` | `site.js` | 对应 `docs/` 下的目录，入口固定为 `<dir>/0_overview.md` |
 | 模块 `desc` / `stub` | `site.js` | 首页分组卡片中的模块简介与「编写中」徽标 |
 | 模块 `sidebar`（可选） | `site.js` | 侧边栏分组，每组只写起始编号 `from` |
-| 模块 `subdirs`（可选） | `site.js` | 子目录分组：中文名（同时用于面包屑）、组内分段 |
+| 模块 `subdirs`（可选） | `site.js` | 子目录分组：中文名、组内分段 |
 | 侧边栏分组展开 | 自动 | 所有分组默认收起，只展开当前页面所在的分组 |
 | 侧边栏条目文字与顺序 | Markdown 文件 | 第一个 `# 标题`（以分组名开头时自动去掉该前缀）；顺序取文件名数字前缀 |
 | 面试题解「对应题目清单」 | `site.js` | 模块的 `interview` 字段（本模块题单对应的答案页） |
 | 模块题单（`99_interview`） | 答案页 | `<InterviewList page="…" />` 读取答案页的分组与题目自动生成 |
 | 总览页导航表「覆盖内容」 | Markdown 文件 | frontmatter `description` |
-| 文章末尾「本篇相关面试题」 | 答案页 | 构建时从每道题的「→ 详见」链接反推，写入被引用文章的页面数据，由 `layouts/Layout.vue` 的 `contentAfter` 插槽渲染，不改文章 |
-| 文章数 / 题数 / 答案页数 / SVG 数 | `.vuepress/plugins/homeStats.js` | 构建时扫描 `docs/` 自动统计，首页使用 |
+| 文章末尾「本篇相关面试题」 | 答案页 | 构建时从每道题的「→ 详见」链接反推，写入被引用文章 frontmatter 的 `relatedQuestions`，由主题 Layout 的 `doc-after` 插槽渲染，不改文章 |
+| 文章数 / 题数 / 答案页数 / SVG 数 | `.vitepress/homeStats.js` | 构建时扫描 `docs/` 自动统计，首页使用 |
 | 首页推荐博客、页脚 | `site.js` 的 `REFS` / `FOOTER` | 首页 |
 | 版本基线 | `site.js` 的 `BASELINE` | `interview/92_versions`（`<VersionBaseline />`）；`docs:check` 据此检查总览页「版本基线」行与引言「基线为」句 |
 | 学习路线 | `site.js` 的 `ROUTES` | `interview/91_routes`（`<LearningRoutes />`），文章标题与简介取文章 H1 与 `description` |
@@ -175,7 +176,7 @@ description: 要点一、要点二、要点三
 |------|----------|
 | 新增一篇文章 | 只新建 `.md`（`description` + `# 标题`，编号接在已有文章之后） |
 | 新开一个侧边栏分组 | 在 `site.js` 该模块的 `sidebar` 加一项 `{text, from}` |
-| 新增子目录 | 在 `site.js` 该模块的 `subdirs` 登记中文名，否则面包屑显示首字母大写的目录名，且不会成为侧边栏分组 |
+| 新增子目录 | 在 `site.js` 该模块的 `subdirs` 登记中文名，否则不会成为侧边栏分组 |
 | 新增一个模块 | 新建 `docs/<dir>/0_overview.md`（导航表写 `<ModuleNav />`），在 `site.js` 对应分组加一条（`name` / `dir` / `desc`）；本文件的「项目结构」「模块索引」仅为概览，以 `site.js` 为准 |
 | 模块改名 | 改 `site.js` 的 `name`（导航短名改 `nav`）；总览页 `0_overview.md` 的 `# 标题`属于文章内容，按需同步 |
 | 文章改名或搬家 | 改标题或 `git mv` 文件；搬家时在 `site.js` 的 `REDIRECTS` 加「旧路径 → 新路径」；再按「改动同步」逐项改引用，`docs:check` 通过后才算完成 |
@@ -183,7 +184,7 @@ description: 要点一、要点二、要点三
 | 调整首页推荐博客 / 页脚 | 改 `site.js` 的 `REFS` / `FOOTER` |
 | 升级版本基线 | 先改 `site.js` 的 `BASELINE`，再按 `docs:check` 列出的不一致处逐一修改；有意写其他版本的登记到 `exceptions` |
 | 调整学习路线 | 改 `site.js` 的 `ROUTES`（阶段里只写文章路径，`docs:check` 会报出不存在的路径） |
-| 新增一个分组（方向） | `site.js` 的 `GROUPS` 加一项，配色自动生成；分组里只有一个模块时（如「物联网」「AI 应用」），导航下拉自动列出「总览 + 模块内各分组」（`sidebar` 的编号分组或 `subdirs` 的子目录），面试题解的 `SUMMARY.sidebar` 同步加同名分组 |
+| 新增一个分组（方向） | `site.js` 的 `GROUPS` 加一项，配色自动生成；在 `config.mts` 的 `MENUS` 里把它放进一个顶部菜单（漏放时构建会输出 `[nav]` 警告）；面试题解的 `SUMMARY.sidebar` 同步加同名分组 |
 
 构建时若有文章缺少 `description`，控制台会输出 `[module-nav]` 警告并列出文件。
 

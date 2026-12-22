@@ -1,10 +1,11 @@
 <script setup>
 // 首页「杂志式 Bento 目录」：所有数字、列表、链接都来自 site.js 与构建时统计，新增文章 / 模块后自动更新
 import {computed, nextTick, onBeforeUnmount, onMounted, ref} from 'vue';
-import {RouteLink, withBase} from 'vuepress/client';
-import stats from '@temp/home-stats.js';
-import navData from '@temp/module-nav.js';
-import {FOOTER, GROUPS, REFS, SUMMARY, overviewLink} from '../../site.js';
+import {withBase} from 'vitepress';
+import RouteLink from '../../RouteLink.vue';
+import stats from 'virtual:site-data/home-stats';
+import navData from 'virtual:site-data/module-nav';
+import {FOOTER, GROUPS, REFS, SUMMARY, overviewLink} from '../../../site.js';
 
 const GOF = 23; // GoF 设计模式总数（常量）
 

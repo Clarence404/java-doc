@@ -8,20 +8,13 @@
     "node": ">=22.18.0"
   },
   "scripts": {
-    "docs:build": "vuepress build docs",
+    "docs:build": "vitepress build docs",
     "docs:check": "python scripts/svg_lint.py docs/assets && python scripts/check_content.py && python scripts/check_links.py",
-    "docs:clean-dev": "vuepress dev docs --clean-cache",
-    "docs:dev": "vuepress dev docs",
-    "docs:update-package": "npx vp-update"
+    "docs:dev": "vitepress dev docs",
+    "docs:preview": "vitepress preview docs --port 1000"
   },
   "devDependencies": {
-    "@vuepress/bundler-vite": "2.0.0-rc.30",
-    "@vuepress/plugin-slimsearch": "2.0.0-rc.130",
-    "@vueuse/core": "^14.0.0",
-    "dotenv": "^17.4.2",
     "sass": "^1.77.6",
-    "vue": "^3.4.0",
-    "vuepress": "2.0.0-rc.30",
-    "vuepress-theme-hope": "2.0.0-rc.107"
+    "vitepress": "^1.6.4"
   }
 }

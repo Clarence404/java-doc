@@ -1,0 +1,117 @@
+/* 站点样式：在 VitePress 默认主题上只调配色、字体与几处间距 */
+
+:root {
+  /* 品牌色：靛蓝 */
+  --vp-c-brand-1: #4f46e5;
+  --vp-c-brand-2: #6366f1;
+  --vp-c-brand-3: #818cf8;
+  --vp-c-brand-soft: rgba(99, 102, 241, 0.14);
+
+  /* 中西文统一无衬线：西文用 Inter，中文落到系统黑体 */
+  --vp-font-family-base: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  --vp-font-family-mono: 'JetBrains Mono', 'Cascadia Code', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  /* 组件沿用的变量名（原 theme-hope 的命名），映射到 VitePress 的变量，组件样式不用逐个改 */
+  --vp-c-accent: var(--vp-c-brand-1);
+  --vp-c-accent-bg: var(--vp-c-brand-3);
+  --vp-c-accent-soft: var(--vp-c-brand-soft);
+  --vp-c-text: var(--vp-c-text-1);
+  --vp-c-text-mute: var(--vp-c-text-2);
+  --vp-c-control: var(--vp-c-default-soft);
+  --navbar-height: var(--vp-nav-height);
+}
+
+.dark {
+  --vp-c-brand-1: #818cf8;
+  --vp-c-brand-2: #a5b4fc;
+  --vp-c-brand-3: #6366f1;
+}
+
+/* 正文：中文行距放宽一点 */
+.vp-doc p,
+.vp-doc li {
+  line-height: 1.85;
+}
+
+/* 表格：铺满正文宽度、表头浅底 */
+.vp-doc table {
+  display: table;
+  width: 100%;
+}
+.vp-doc th {
+  background: var(--vp-c-bg-soft);
+  font-weight: 600;
+}
+
+/* 文章开头的「前置阅读」引用块：做成一条浅色提示条 */
+.vp-doc blockquote {
+  border-left-color: var(--vp-c-brand-2);
+  background: var(--vp-c-brand-soft);
+  padding: 8px 16px;
+  border-radius: 0 8px 8px 0;
+}
+.vp-doc blockquote p {
+  margin: 4px 0;
+  color: var(--vp-c-text-1);
+}
+
+/* 侧边栏分组标题 */
+.VPSidebarItem.level-0 > .item > .text {
+  font-weight: 600;
+}
+
+/* 版面：正文列从默认 688px 放宽，代码块和表格少出横向滚动条
+ * 注意不要调大 --vp-layout-max-width：VitePress 按它反算侧边栏宽度，调到 1600 时 1440 屏上侧边栏只剩约 190px */
+@media (min-width: 1280px) {
+  .VPDoc.has-aside .content-container {
+    max-width: 800px !important;
+  }
+}
+@media (min-width: 1440px) {
+  .VPDoc:not(.has-sidebar) .container,
+  .VPDoc.has-aside .content-container {
+    max-width: 860px !important;
+  }
+}
+
+/* 图片居中、圆角 */
+.vp-doc img {
+  margin: 16px auto;
+  border-radius: 8px;
+}
+
+/* 文章在每个 H2 前自带 ---，VitePress 的 H2 又有一条上边线，两条叠在一起；有 --- 时去掉 H2 自己的线 */
+.vp-doc hr + h2 {
+  border-top: 0;
+  padding-top: 0;
+  margin-top: 32px;
+}
+
+/* 顶部导航有 9 个菜单：1440px 以下收紧字号与间距，保证右侧的深色开关留在屏幕内 */
+@media (min-width: 768px) and (max-width: 1439px) {
+  .VPNavBarMenuLink,
+  .VPNavBarMenuGroup .button {
+    padding: 0 6px !important;
+    font-size: 13px !important;
+  }
+  .VPNavBarMenuGroup .button .text {
+    font-size: 13px !important;
+  }
+  .VPNavBar .content-body .search {
+    padding-left: 12px !important;
+  }
+}
+@media (min-width: 768px) and (max-width: 1099px) {
+  .VPNavBarMenuGroup .button .vpi-chevron-down {
+    display: none;
+  }
+  .VPNavBarMenuLink,
+  .VPNavBarMenuGroup .button {
+    padding: 0 5px !important;
+    font-size: 12.5px !important;
+  }
+  .VPNavBarMenuGroup .button .text {
+    font-size: 12.5px !important;
+  }
+}

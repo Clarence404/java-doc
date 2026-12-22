@@ -50,7 +50,7 @@ jobs:
 
       - name: 写入 .nojekyll
         if: github.event_name != 'pull_request'
-        run: touch docs/.vuepress/dist/.nojekyll
+        run: touch docs/.vitepress/dist/.nojekyll
 
       - name: 配置 GitHub Pages
         if: github.event_name != 'pull_request'
@@ -60,7 +60,7 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v4
         with:
-          path: docs/.vuepress/dist
+          path: docs/.vitepress/dist
 
   deploy:
     if: github.event_name != 'pull_request'

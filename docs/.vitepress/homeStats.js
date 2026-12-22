@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import {slugify} from '@mdit-vue/shared';
+import {plainHeading, slugify} from './slugify.js';
 
 // 解析题单页中的 <InterviewList page="15_mq" groups="1-10" />
 export function interviewListRefs(content) {
@@ -10,14 +10,14 @@ export function interviewListRefs(content) {
     })).filter(r => r.page);
 }
 
-// 答案页的分组（##）与题目数（###），按 groups 范围截取；slug 与 VuePress 标题锚点一致
+// 答案页的分组（##）与题目数（###），按 groups 范围截取；slug 与 VitePress 标题锚点一致
 export function answerGroups(docsDir, {page, groups}) {
     const file = path.join(docsDir, 'interview', `${page}.md`);
     if (!fs.existsSync(file)) return [];
     const out = [];
     for (const line of fs.readFileSync(file, 'utf-8').split(/\r?\n/)) {
         if (line.startsWith('## ')) {
-            const title = line.slice(3).trim();
+            const title = plainHeading(line.slice(3));
             out.push({title, slug: slugify(title), questions: 0});
         } else if (line.startsWith('### ') && out.length) {
             out[out.length - 1].questions++;
@@ -33,7 +33,7 @@ export function answerGroups(docsDir, {page, groups}) {
 //   题数   = 99_interview.md 中 <InterviewList> 引用的答案页分组里的题目（### 标题）；旧式题单数「- **」开头的行
 //   答案页 = docs/interview/ 下除 0_ 总览与 90 号以后附录（如术语表）外的 .md
 //   图解   = docs/assets/ 下的 .svg
-const SKIP_DIRS = new Set(['.vuepress', 'assets', 'interview', 'public']);
+const SKIP_DIRS = new Set(['assets', 'interview', 'public']);
 const QUESTION_LINE = /^\s*[-*] \*\*/;
 
 function listFiles(dir, ext) {
@@ -73,12 +73,3 @@ export function computeHomeStats(docsDir) {
     const svgs = listFiles(path.join(docsDir, 'assets'), '.svg').length;
     return {modules, answerPages, svgs};
 }
-
-// 构建时统计并写入 @temp/home-stats.js，首页组件从这里读取数字
-export const homeStatsPlugin = (docsDir) => ({
-    name: 'home-stats',
-    onPrepared: async (app) => {
-        const stats = computeHomeStats(docsDir);
-        await app.writeTemp('home-stats.js', `export default ${JSON.stringify(stats)};\n`);
-    },
-});

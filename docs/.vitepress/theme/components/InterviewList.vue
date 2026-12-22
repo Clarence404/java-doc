@@ -3,8 +3,8 @@
 // 用法：<InterviewList page="15_mq" />；一页对应多个模块时用 groups 取部分分组，如 groups="11-18"（按分组序号，从 1 开始）
 // 自测模式：先只显示题目，点开看「一句话」，标记会 / 不会（存浏览器本地），可随机抽题，优先抽不会和没做过的
 import {computed, onMounted, reactive, ref, watch} from 'vue';
-import {RouteLink} from 'vuepress/client';
-import data from '@temp/interview-data.js';
+import RouteLink from '../RouteLink.vue';
+import data from 'virtual:site-data/interview-data';
 
 const props = defineProps({
     page: {type: String, required: true},
@@ -70,7 +70,7 @@ async function setMode(m) {
     if (m === 'quiz' && !answers.value && !loading.value) {
         loading.value = true;
         try {
-            answers.value = (await import('@temp/interview-answers.js')).default[props.page] ?? {};
+            answers.value = (await import('virtual:site-data/interview-answers')).default[props.page] ?? {};
         } finally {
             loading.value = false;
         }
@@ -146,7 +146,7 @@ const answerOf = (q) => inline(answers.value?.[q.slug] || '（这题没有「一
 </script>
 
 <template>
-  <!-- 不加外层容器：分组标题需要是 #markdown-content 的直接子元素，右侧目录（TOC）才能收录 -->
+  <!-- 分组标题用 h2/h3 并带 id，右侧目录（此页内容）才能收录 -->
   <template v-if="answer">
     <div class="il-bar">
       <div class="il-tabs" role="tablist">
