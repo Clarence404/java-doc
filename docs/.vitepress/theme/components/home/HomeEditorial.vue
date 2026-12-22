@@ -75,7 +75,7 @@ const statList = [
     {n: totals.modules, u: '个', t: '技术模块', s: `分为 ${totals.groups} 个分组`},
     {n: totals.articles, u: '篇', t: '文章', s: '按编号组织，持续更新'},
     {n: totals.questions, u: '道', t: '题目清单', s: '分布在各模块'},
-    {n: totals.answerPages, u: '页', t: `${SUMMARY.name}答案页`, s: '按导航分组'},
+    {n: totals.answerPages, u: '页', t: `${SUMMARY.name}答案页`, s: `按 ${totals.groups} 个分组`},
     {n: totals.svgs, u: '张', t: 'SVG 图解', s: '矢量绘制，缩放清晰'},
     {n: GOF, u: '种', t: '设计模式', s: 'GoF 全集'},
 ];
@@ -312,7 +312,7 @@ onBeforeUnmount(() => { if (io) io.disconnect(); window.removeEventListener('res
               <div>
                 <p class="cell__head"><span class="cell__no">00</span><span>Cover story</span></p>
                 <h3 id="ed-t-00" class="iv__title">{{ SUMMARY.name }}</h3>
-                <p class="iv__desc">全站高频题答案汇总：{{ totals.answerPages }} 个答案页，按导航分组组织，适合临考速查与复盘。</p>
+                <p class="iv__desc">全站高频题答案汇总：{{ totals.answerPages }} 个答案页，按 {{ totals.groups }} 个分组组织，适合临考速查与复盘。</p>
               </div>
               <div class="iv__figs">
                 <p class="iv__fig"><b>{{ totals.answerPages }}</b><span>答案页</span></p>
@@ -417,11 +417,11 @@ onBeforeUnmount(() => { if (io) io.disconnect(); window.removeEventListener('res
                 <p class="walk__loop">答案末尾的「→ 详见」链接回到对应正文，读完一个模块形成闭环</p>
               </div>
               <ol class="steps">
-                <li><span class="steps__k grad-text">00</span><span class="steps__t">总览页</span><span class="steps__d">模块简介、导航表与推荐阅读路径</span></li>
+                <li><span class="steps__k grad-text">00</span><span class="steps__t">总览页</span><span class="steps__d">模块简介、模块导航与推荐阅读路径</span></li>
                 <li><span class="steps__k grad-text">01+</span><span class="steps__t">正文</span><span class="steps__d">按编号顺序阅读，配 SVG 图解</span></li>
                 <li><span class="steps__k grad-text">99</span><span class="steps__t">题目清单</span><span class="steps__d">每个模块都有，答案汇总在{{ SUMMARY.name }}</span></li>
               </ol>
-              <p class="gd__note">尚未完成的篇章，以「待补充」明确标注。</p>
+              <p class="gd__note">每篇文章末尾列出本篇相关面试题，读完可以直接自测。</p>
             </article>
           </template>
         </div>
